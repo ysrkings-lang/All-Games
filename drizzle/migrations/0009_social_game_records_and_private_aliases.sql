@@ -1,0 +1,93 @@
+ALTER TABLE public.rooms ADD COLUMN turn_seconds integer NOT NULL DEFAULT 30 CHECK (turn_seconds IN (30,60));
+ALTER TABLE public.app_settings ADD COLUMN result_seconds integer NOT NULL DEFAULT 8 CHECK (result_seconds BETWEEN 3 AND 30);
+ALTER TABLE public.rooms DROP CONSTRAINT rooms_mode_check;
+ALTER TABLE public.rooms ADD CONSTRAINT rooms_mode_check CHECK (mode IN (1,2,3,101,201,300));
+CREATE TABLE public.player_aliases (user_id uuid PRIMARY KEY REFERENCES public.profiles(id), alias text NOT NULL UNIQUE DEFAULT ('Player_'||substr(replace(gen_random_uuid()::text,'-',''),1,12)));
+GRANT SELECT ON public.player_aliases TO authenticated; GRANT ALL ON public.player_aliases TO service_role;
+ALTER TABLE public.player_aliases ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_alias ON public.player_aliases FOR SELECT TO authenticated USING (user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+INSERT INTO public.player_aliases(user_id) SELECT id FROM public.profiles ON CONFLICT DO NOTHING;
+CREATE TABLE public.deal_score_history (room_id uuid NOT NULL REFERENCES public.rooms(id), round integer NOT NULL, user_id uuid NOT NULL REFERENCES public.profiles(id), alias text NOT NULL, mode integer NOT NULL, score integer NOT NULL, total_points integer NOT NULL, wins integer NOT NULL, winner boolean NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(room_id,round,user_id));
+GRANT SELECT ON public.deal_score_history TO authenticated; GRANT ALL ON public.deal_score_history TO service_role;
+ALTER TABLE public.deal_score_history ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_deal_history ON public.deal_score_history FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+CREATE TABLE public.game_result_statements (room_id uuid NOT NULL REFERENCES public.rooms(id), user_id uuid NOT NULL REFERENCES public.profiles(id), alias text NOT NULL, mode integer NOT NULL, player_count integer NOT NULL, result text NOT NULL, total_points integer NOT NULL, wins integer NOT NULL, position integer NOT NULL, duration_seconds integer NOT NULL, coin_movement integer NOT NULL DEFAULT 0, completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(room_id,user_id));
+GRANT SELECT ON public.game_result_statements TO authenticated; GRANT ALL ON public.game_result_statements TO service_role;
+ALTER TABLE public.game_result_statements ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_statement ON public.game_result_statements FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+CREATE INDEX statement_user_date ON public.game_result_statements(user_id,completed_at DESC);
+CREATE TABLE public.player_session_limits (user_id uuid PRIMARY KEY REFERENCES public.profiles(id), daily_minutes integer NOT NULL DEFAULT 120 CHECK(daily_minutes BETWEEN 5 AND 720), reminder_minutes integer NOT NULL DEFAULT 30 CHECK(reminder_minutes BETWEEN 5 AND 120), break_until timestamptz);
+GRANT SELECT,INSERT,UPDATE ON public.player_session_limits TO authenticated; GRANT ALL ON public.player_session_limits TO service_role;
+ALTER TABLE public.player_session_limits ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_limits_read ON public.player_session_limits FOR SELECT TO authenticated USING(user_id=auth.uid());
+CREATE POLICY own_limits_insert ON public.player_session_limits FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid());
+CREATE POLICY own_limits_update ON public.player_session_limits FOR UPDATE TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
+CREATE TABLE public.player_session_history (room_id uuid NOT NULL REFERENCES public.rooms(id),user_id uuid NOT NULL REFERENCES public.profiles(id),started_at timestamptz NOT NULL DEFAULT now(),ended_at timestamptz,last_seen_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(room_id,user_id));
+GRANT SELECT ON public.player_session_history TO authenticated; GRANT ALL ON public.player_session_history TO service_role;
+ALTER TABLE public.player_session_history ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_sessions ON public.player_session_history FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+CREATE TABLE public.player_restrictions (user_id uuid PRIMARY KEY REFERENCES public.profiles(id),suspended boolean NOT NULL DEFAULT false,reason text NOT NULL,admin_id uuid NOT NULL,updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.player_restrictions TO authenticated; GRANT ALL ON public.player_restrictions TO service_role;
+ALTER TABLE public.player_restrictions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_restriction ON public.player_restrictions FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+CREATE OR REPLACE FUNCTION public.assign_table_alias() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN INSERT INTO public.player_aliases(user_id) VALUES(NEW.user_id) ON CONFLICT DO NOTHING; SELECT alias INTO NEW.display_name FROM public.player_aliases WHERE user_id=NEW.user_id; INSERT INTO public.player_session_history(room_id,user_id) VALUES(NEW.room_id,NEW.user_id) ON CONFLICT DO NOTHING; RETURN NEW; END $$;
+CREATE TRIGGER table_alias BEFORE INSERT ON public.room_players FOR EACH ROW EXECUTE FUNCTION public.assign_table_alias();
+CREATE OR REPLACE FUNCTION public.join_social_table(uid uuid,room_code text,room_kind text,deal_mode integer,seats integer,coins integer,speed integer) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r public.rooms; n integer; pname text; bal integer; lim public.player_session_limits; played numeric;
+BEGIN
+IF coalesce(auth.role(),'')<>'service_role' THEN RAISE EXCEPTION 'Forbidden'; END IF;
+IF room_kind NOT IN ('online','friends') OR deal_mode NOT IN (1,2,3,101,201,300) OR seats NOT IN (2,4,6) OR coins NOT BETWEEN 1000 AND 50000 OR coins%1000<>0 OR speed NOT IN (30,60) THEN RAISE EXCEPTION 'Choose a valid table.'; END IF;
+IF EXISTS(SELECT 1 FROM public.player_restrictions WHERE user_id=uid AND suspended) THEN RAISE EXCEPTION 'Account suspended. Contact the administrator.'; END IF;
+SELECT * INTO lim FROM public.player_session_limits WHERE user_id=uid;
+IF lim.break_until>now() THEN RAISE EXCEPTION 'Your voluntary break is active.'; END IF;
+SELECT coalesce(sum(extract(epoch FROM (least(coalesce(ended_at,last_seen_at),now())-greatest(started_at,date_trunc('day',now())))))/60,0) INTO played FROM public.player_session_history WHERE user_id=uid AND coalesce(ended_at,last_seen_at)>date_trunc('day',now());
+IF played>=coalesce(lim.daily_minutes,120) THEN RAISE EXCEPTION 'Daily playtime limit reached.'; END IF;
+SELECT display_name INTO pname FROM public.profiles WHERE id=uid; IF pname IS NULL THEN RAISE EXCEPTION 'Profile missing'; END IF;
+SELECT w.coins INTO bal FROM public.wallets w WHERE user_id=uid;
+IF room_code<>'' THEN SELECT * INTO r FROM public.rooms WHERE code=upper(room_code) FOR UPDATE; IF r.id IS NULL THEN RAISE EXCEPTION 'Room not found'; END IF;
+ELSE
+IF coalesce(bal,0)<coins THEN RAISE EXCEPTION 'Insufficient coins'; END IF;
+IF room_kind='online' THEN
+PERFORM pg_advisory_xact_lock(hashtext('social:'||deal_mode||':'||seats||':'||coins||':'||speed));
+SELECT x.* INTO r FROM public.rooms x JOIN public.room_players p ON p.room_id=x.id WHERE p.user_id=uid AND x.kind='online' AND x.mode=deal_mode AND x.capacity=seats AND x.match_coins=coins AND x.turn_seconds=speed AND x.status IN ('waiting','playing') ORDER BY x.created_at DESC LIMIT 1 FOR UPDATE OF x;
+IF r.id IS NOT NULL THEN RETURN r.id; END IF;
+SELECT x.* INTO r FROM public.rooms x WHERE x.kind='online' AND x.mode=deal_mode AND x.capacity=seats AND x.match_coins=coins AND x.turn_seconds=speed AND x.status='waiting' AND x.created_at>now()-interval '20 seconds' AND (SELECT count(*) FROM public.room_players WHERE room_id=x.id)<seats ORDER BY x.created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
+END IF;
+IF r.id IS NULL THEN INSERT INTO public.rooms(host_id,kind,mode,capacity,match_coins,turn_seconds) VALUES(uid,room_kind,deal_mode,seats,coins,speed) RETURNING * INTO r; END IF;
+END IF;
+IF EXISTS(SELECT 1 FROM public.room_players WHERE room_id=r.id AND user_id=uid) THEN RETURN r.id; END IF;
+IF coalesce(bal,0)<r.match_coins THEN RAISE EXCEPTION 'Insufficient coins'; END IF;
+IF r.status<>'waiting' THEN RAISE EXCEPTION 'Game already started'; END IF;
+SELECT count(*) INTO n FROM public.room_players WHERE room_id=r.id; IF n>=r.capacity THEN RAISE EXCEPTION 'Room is full'; END IF;
+INSERT INTO public.room_players(room_id,user_id,seat,display_name) VALUES(r.id,uid,n,pname); UPDATE public.rooms SET version=version+1 WHERE id=r.id; RETURN r.id;
+END $$;
+REVOKE ALL ON FUNCTION public.join_social_table(uuid,text,text,integer,integer,integer,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.join_social_table(uuid,text,text,integer,integer,integer,integer) TO service_role;
+CREATE OR REPLACE FUNCTION public.record_game_results() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE m jsonb:=NEW.state; p jsonb; s record; points integer; w integer; won boolean; final boolean; pos integer;
+BEGIN
+IF NOT coalesce((m->>'settled')::boolean,false) THEN RETURN NEW; END IF;
+SELECT status='finished' INTO final FROM public.rooms WHERE id=NEW.room_id;
+FOR s IN SELECT * FROM public.room_players WHERE room_id=NEW.room_id LOOP
+p:=m->'table'->'players'->s.seat;
+points:=CASE WHEN (m->>'deals')::integer IN (101,201) THEN coalesce((m->'totals'->>(p->>'id'))::integer,0) ELSE coalesce((m->'penalties'->>(p->>'id'))::integer,0) END;
+w:=coalesce((m->'wins'->>(p->>'id'))::integer,0);
+INSERT INTO public.deal_score_history(room_id,round,user_id,alias,mode,score,total_points,wins,winner) VALUES(NEW.room_id,(m->>'round')::integer,s.user_id,p->>'name',(m->>'deals')::integer,coalesce((p->>'score')::integer,0),points,w,p->>'id'=m->'table'->>'winner') ON CONFLICT DO NOTHING;
+IF final THEN
+won:=CASE WHEN (m->>'deals')::integer IN (101,201) THEN points<(m->>'deals')::integer AND NOT coalesce(m->'left'?' '||p->>'id',false) WHEN (m->>'deals')::integer=300 THEN w>=2 WHEN (m->>'deals')::integer=1 THEN p->>'id'=m->'table'->>'winner' ELSE coalesce((m->'totals'->>(p->>'id'))::integer,0)=(SELECT max(value::integer) FROM jsonb_each_text(m->'totals')) END;
+IF coalesce(m->'left' ? (p->>'id'),false) THEN won:=false; END IF;
+SELECT 1+count(*) INTO pos FROM jsonb_array_elements(m->'table'->'players') op WHERE CASE WHEN (m->>'deals')::integer=300 THEN coalesce((m->'wins'->>(op->>'id'))::integer,0)>w WHEN (m->>'deals')::integer IN (101,201) THEN coalesce((m->'totals'->>(op->>'id'))::integer,0)<points ELSE coalesce((m->'totals'->>(op->>'id'))::integer,0)>coalesce((m->'totals'->>(p->>'id'))::integer,0) END;
+INSERT INTO public.game_result_statements(room_id,user_id,alias,mode,player_count,result,total_points,wins,position,duration_seconds) VALUES(NEW.room_id,s.user_id,p->>'name',(m->>'deals')::integer,jsonb_array_length(m->'table'->'players'),CASE WHEN won THEN 'Won' WHEN coalesce(m->'left' ? (p->>'id'),false) THEN 'Left' ELSE 'Lost' END,points,w,pos,greatest(0,(extract(epoch FROM now())-coalesce((m->>'startedAt')::numeric/1000,extract(epoch FROM now())))::integer)) ON CONFLICT DO NOTHING;
+UPDATE public.player_session_history SET ended_at=now(),last_seen_at=now() WHERE room_id=NEW.room_id AND user_id=s.user_id AND ended_at IS NULL;
+END IF;
+END LOOP; RETURN NEW;
+END $$;
+CREATE TRIGGER verified_game_results AFTER INSERT OR UPDATE ON public.game_state FOR EACH ROW EXECUTE FUNCTION public.record_game_results();
+CREATE OR REPLACE FUNCTION public.fulfil_verified_purchase() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$ BEGIN IF NEW.status='paid' AND OLD.status<>'paid' THEN RAISE EXCEPTION 'Payments disabled for social gaming'; END IF; RETURN NEW; END $$;
+CREATE OR REPLACE FUNCTION public.block_financial_write() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$ BEGIN RAISE EXCEPTION 'Financial features are disabled'; END $$;
+CREATE TRIGGER no_new_payments BEFORE INSERT ON public.payment_requests FOR EACH ROW EXECUTE FUNCTION public.block_financial_write();
+CREATE TRIGGER no_bank_collection BEFORE INSERT OR UPDATE ON public.payout_details FOR EACH ROW EXECUTE FUNCTION public.block_financial_write();
+CREATE OR REPLACE FUNCTION public.block_cash_referral() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$ BEGIN IF NEW.status='paid' AND OLD.status<>'paid' THEN RAISE EXCEPTION 'Cash referral payouts disabled'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER no_referral_cash BEFORE UPDATE ON public.referrals FOR EACH ROW EXECUTE FUNCTION public.block_cash_referral();
+COMMENT ON TABLE public.payment_settings IS 'DEPRECATED: financial features disabled for free-to-play social gaming';
+COMMENT ON TABLE public.payout_details IS 'DEPRECATED: retained historical data; bank collection disabled';

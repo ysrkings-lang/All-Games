@@ -1,0 +1,370 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/cinzel";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-success: var(--success);
+  --color-roulette-red: var(--roulette-red);
+  --color-roulette-black: var(--roulette-black);
+  --color-roulette-green: var(--roulette-green);
+  --color-surface: var(--surface);
+  --color-success-foreground: var(--success-foreground);
+  --color-felt: var(--felt);
+  --color-felt-deep: var(--felt-deep);
+  --color-rail: var(--rail);
+  --color-playing-card: var(--playing-card);
+  --color-card-red: var(--card-red);
+  --color-card-black: var(--card-black);
+  --color-card-back: var(--card-back);
+  --color-gold: var(--gold);
+  --color-ruby: var(--ruby);
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --text-display: clamp(2.25rem, 6vw, 3.75rem);
+  --text-title: clamp(1.5rem, 3.4vw, 2.25rem);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --roulette-red: oklch(0.46 0.195 25);
+  --roulette-black: oklch(0.16 0.01 260);
+  --roulette-green: oklch(0.44 0.135 152);
+  --surface: oklch(0.21 0.04 266);
+  --radius: 0.75rem;
+  --background: oklch(0.145 0.04 266);
+  --foreground: oklch(0.96 0.015 90);
+  --card: oklch(0.2 0.045 266);
+  --card-foreground: oklch(0.96 0.015 90);
+  --popover: oklch(0.18 0.045 266);
+  --popover-foreground: oklch(0.96 0.015 90);
+  --primary: oklch(0.8 0.14 85);
+  --primary-foreground: oklch(0.2 0.04 70);
+  --secondary: oklch(0.27 0.05 266);
+  --secondary-foreground: oklch(0.96 0.015 90);
+  --muted: oklch(0.25 0.04 266);
+  --muted-foreground: oklch(0.76 0.025 250);
+  --accent: oklch(0.5 0.2 25);
+  --accent-foreground: oklch(0.98 0.01 90);
+  --destructive: oklch(0.56 0.22 27);
+  --destructive-foreground: oklch(0.98 0.01 90);
+  --success: oklch(0.6 0.17 145);
+  --success-foreground: oklch(0.98 0.01 90);
+  --border: oklch(0.8 0.14 85 / 25%);
+  --input: oklch(0.8 0.14 85 / 30%);
+  --ring: oklch(0.8 0.14 85);
+  --felt: oklch(0.45 0.11 155);
+  --felt-deep: oklch(0.26 0.07 158);
+  --rail: oklch(0.32 0.06 50);
+  --playing-card: oklch(0.985 0.008 90);
+  --card-red: oklch(0.52 0.21 27);
+  --card-black: oklch(0.2 0.01 260);
+  --card-back: oklch(0.42 0.17 25);
+  --gold: oklch(0.8 0.14 85);
+  --gold-deep: oklch(0.6 0.13 70);
+  --gradient-gold: linear-gradient(180deg, oklch(0.9 0.12 90), var(--gold) 45%, var(--gold-deep));
+  --gradient-felt: radial-gradient(ellipse at 50% 40%, var(--felt) 0%, var(--felt-deep) 75%);
+  --gradient-lobby: radial-gradient(ellipse at 50% 0%, oklch(0.3 0.09 266), var(--background) 70%);
+  --shadow-card: 0 2px 6px oklch(0 0 0 / 35%);
+  --shadow-gold: 0 0 0 1px var(--gold), 0 6px 24px -6px oklch(0.8 0.14 85 / 50%);
+  --font-display: "Cinzel Variable", "Cinzel", Georgia, serif;
+  --font-body: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* ---- JSK design tokens (Phase 6) ----
+   * Base: deep navy/black. Accent: JSK gold. Secondary accent: royal ruby. */
+  --ruby: oklch(0.52 0.2 22);
+  --ruby-soft: oklch(0.52 0.2 22 / 18%);
+  --navy-950: oklch(0.1 0.035 266);
+  --navy-900: oklch(0.145 0.04 266);
+  --navy-800: oklch(0.2 0.045 266);
+  --navy-700: oklch(0.27 0.05 266);
+  --gold-soft: oklch(0.8 0.14 85 / 14%);
+  --gradient-hero: radial-gradient(ellipse at 50% -10%, oklch(0.32 0.1 266) 0%, var(--navy-900) 50%, var(--navy-950) 100%);
+  --gradient-panel: linear-gradient(160deg, oklch(0.23 0.05 266), oklch(0.17 0.04 266));
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-6: 1.5rem; --space-8: 2rem; --space-12: 3rem;
+  --radius-card: 1rem;
+  --shadow-sm: 0 1px 3px oklch(0 0 0 / 40%);
+  --shadow-md: 0 8px 24px -8px oklch(0 0 0 / 60%);
+  --shadow-lg: 0 20px 48px -12px oklch(0 0 0 / 70%);
+  --glow-gold: 0 0 28px -4px oklch(0.8 0.14 85 / 45%);
+  --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --google-background: oklch(0.19 0.002 260);
+  --google-border: oklch(0.65 0.006 120);
+  --google-text: oklch(0.91 0.004 120);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
+@layer base {
+  html, body { font-family: var(--font-body); overscroll-behavior: none; }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* iOS zooms into inputs under 16px: keep form controls at 16px on phones */
+  @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .touch-target { min-height: 44px; min-width: 44px; }
+}
+/* One motion language: 150-300 ms. Everything calms down for people who ask for less motion. */
+.jsk-fade-in { animation: jsk-fade-in var(--dur-slow) var(--ease-out) both; }
+@keyframes jsk-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.jsk-lift { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast); }
+.jsk-lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-md), var(--glow-gold); }
+.jsk-shimmer { background: linear-gradient(90deg, oklch(1 0 0 / 5%), oklch(1 0 0 / 12%), oklch(1 0 0 / 5%)); background-size: 200% 100%; animation: jsk-shimmer 1.4s linear infinite; }
+@keyframes jsk-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+@layer components {
+  .bg-felt { background: radial-gradient(ellipse at 50% 45%, oklch(0.24 0.04 60) 0%, oklch(0.13 0.02 60) 80%); }
+  .bg-felt-inner { background: var(--gradient-felt); }
+  .bg-lobby { background: var(--gradient-lobby); }
+  .bg-gold { background: var(--gradient-gold); }
+  .text-gold { background: var(--gradient-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .shadow-gold { box-shadow: var(--shadow-gold); }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .table-rail { box-shadow: inset 0 0 0 0.6cqh var(--rail), inset 0 0 4cqh oklch(0 0 0 / 45%); }
+  .card-back {
+    background: repeating-linear-gradient(45deg, var(--card-back) 0 4px, oklch(0.36 0.15 25) 4px 8px);
+    border: 2px solid var(--playing-card);
+  }
+  .google-signin { background: var(--google-background); border-color: var(--google-border); color: var(--google-text); }
+  .game-root { container-type: size; --cw: min(6.4cqw, 15cqh); --ch: calc(var(--cw) * 1.4); }
+  .rotate-landscape { position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; transform-origin: top left; transform: rotate(90deg); }
+}
+
+@keyframes deal-in { from { opacity: 0; transform: translate(0, -40cqh) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes pulse-ring { 0%,100% { box-shadow: 0 0 0 2px var(--gold); } 50% { box-shadow: 0 0 0 6px oklch(0.8 0.14 85 / 30%); } }
+.animate-deal { animation: deal-in 0.45s cubic-bezier(.2,.8,.2,1) both; }
+.animate-turn { animation: pulse-ring 1.2s ease-in-out infinite; }
+
+/* Deal animation: lightweight transform-only keyframes. */
+@keyframes riffle-l { 0%,100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-4cqw) rotate(-8deg); } }
+@keyframes riffle-r { 0%,100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(4cqw) rotate(8deg); } }
+@keyframes deal-fly { from { transform: translate(-50%, -50%) scale(0.9); opacity: 1; } to { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.55); opacity: 0.9; } }
+.animate-riffle-l { animation: riffle-l 0.45s ease-in-out infinite; }
+.animate-riffle-r { animation: riffle-r 0.45s ease-in-out infinite; }
+.animate-deal-fly { animation: deal-fly 0.32s cubic-bezier(.2,.7,.3,1) forwards; }
+@media (prefers-reduced-motion: reduce) { .animate-riffle-l, .animate-riffle-r, .animate-deal-fly { animation-duration: 1ms; } }
+
+/* Teen Patti table styles (merged from the Teen Patti project) */
+@keyframes jsk-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.72) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes jsk-turn-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px oklch(0.86 0.16 86 / 85%), 0 0 18px oklch(0.79 0.155 82 / 55%);
+  }
+  50% {
+    box-shadow: 0 0 0 4px oklch(0.86 0.16 86 / 95%), 0 0 28px oklch(0.86 0.16 86 / 80%);
+  }
+}
+
+@keyframes jsk-winner-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@utility jsk-gold-gradient {
+  background: linear-gradient(135deg, oklch(0.87 0.16 88), oklch(0.73 0.15 76), oklch(0.84 0.15 85));
+}
+
+@utility jsk-felt-table {
+  background: radial-gradient(ellipse at center, oklch(0.36 0.105 157) 0%, oklch(0.26 0.08 159) 55%, oklch(0.17 0.048 162) 100%);
+  box-shadow:
+    inset 0 0 48px oklch(0.08 0.02 162 / 75%),
+    0 0 0 6px oklch(0.24 0.04 55),
+    0 0 0 9px oklch(0.79 0.155 82 / 55%),
+    0 24px 60px oklch(0.04 0.01 160 / 85%);
+}
+
+@utility jsk-card-deal {
+  animation: jsk-deal 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@utility jsk-turn-glow {
+  animation: jsk-turn-pulse 1.6s ease-in-out infinite;
+}
+
+@utility jsk-winner-banner {
+  animation: jsk-winner-pop 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+
+/* Aviator (merged game): its own dark red/gold palette, applied only inside .av-theme so Rummy and Teen Patti keep theirs */
+.av-theme {
+  color-scheme: dark;
+  --background: oklch(0.115 0.004 285);
+  --foreground: oklch(0.965 0.005 90);
+  --card: oklch(0.165 0.005 285);
+  --card-foreground: oklch(0.965 0.005 90);
+  --surface: oklch(0.205 0.006 285);
+  --popover: oklch(0.18 0.006 285);
+  --popover-foreground: oklch(0.965 0.005 90);
+  --primary: oklch(0.61 0.235 26);
+  --primary-foreground: oklch(0.985 0.003 90);
+  --secondary: oklch(0.25 0.007 285);
+  --secondary-foreground: oklch(0.965 0.005 90);
+  --muted: oklch(0.225 0.006 285);
+  --muted-foreground: oklch(0.7 0.012 285);
+  --accent: oklch(0.275 0.008 285);
+  --accent-foreground: oklch(0.965 0.005 90);
+  --destructive: oklch(0.61 0.235 26);
+  --destructive-foreground: oklch(0.985 0.003 90);
+  --success: oklch(0.74 0.21 146);
+  --success-foreground: oklch(0.16 0.04 146);
+  --gold: oklch(0.84 0.16 86);
+  --gold-foreground: oklch(0.2 0.04 86);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.84 0.16 86);
+  --font-display: "Chakra Petch", "Manrope", ui-sans-serif, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+@keyframes prop-spin { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.15); } }
+@utility prop-spin { transform-origin: center; transform-box: fill-box; animation: prop-spin 0.12s linear infinite; }
+@utility stage-bg {
+  background:
+    radial-gradient(120% 90% at 0% 100%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 60%),
+    radial-gradient(80% 60% at 100% 0%, color-mix(in oklab, var(--gold) 8%, transparent), transparent 70%),
+    var(--card);
+}
+
+
+/* Roulette (merged game) */
+.field { display: flex; flex-direction: column; gap: .5rem; font-size: .8125rem; color: var(--muted-foreground); }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; border: 1px solid var(--input); border-radius: .375rem; padding: .65rem .75rem; background: var(--background); color: var(--foreground); font-size: .875rem; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+.roulette-scene { width: 100%; height: 340px; touch-action: pan-y; }
+.roulette-scene canvas { display: block; width: 100%; height: 100%; }
+@media (max-width: 1023px) { .roulette-scene { height: 310px; max-width: 420px; margin-inline: auto; } }
+@media (max-width: 639px) {
+  .game-page { padding-bottom: 120px; }
+  .chip-selector { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; padding: .65rem .75rem calc(.65rem + env(safe-area-inset-bottom)); }
+  .roulette-scene { height: 285px; }
+}
+
+/* ---- Phones: 44px tap targets and 14px text everywhere except the card tables and the dense Aviator/Roulette screens (marked by data-surface on <html>) ---- */
+@media (max-width: 767px) {
+  html:not([data-surface]) :where(button, [role="button"], [role="tab"], select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea) { min-height: 44px; }
+  html:not([data-surface]) :where(a):is([class*="rounded"], [class*="border"], [class*="bg-"], [class*="flex"], [class*="grid"]) { min-height: 44px; }
+  html:not([data-surface]) :where(button):has(> svg:only-child) { min-width: 44px; }
+  html:not([data-surface]) .text-xs, html:not([data-surface]) [class*="text-[10px]"], html:not([data-surface]) [class*="text-[11px]"], html:not([data-surface]) [class*="text-[12px]"], html:not([data-surface]) [class*="text-[13px]"], html:not([data-surface]) label { font-size: 0.875rem; line-height: 1.35; }
+}
+
+@media (max-width: 767px) { html[data-bottomnav] body { padding-bottom: calc(3.75rem + var(--safe-bottom)); } }
+
+/* Jumping to an in-page section (the hero "Play now" goes to the Games cards) scrolls smoothly, unless the player asked for less motion. */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

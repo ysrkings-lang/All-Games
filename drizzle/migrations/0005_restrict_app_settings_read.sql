@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS read_settings ON public.app_settings;
+CREATE POLICY read_settings ON public.app_settings FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'::public.app_role));

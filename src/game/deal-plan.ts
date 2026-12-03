@@ -1,0 +1,19 @@
+import { seatPositions } from './seat-layout';
+// Visual deal order derived from the real server deal: round-robin, 13 per seated player, from the dealer's left.
+export interface DealStep { seat: number; n: number }
+export function dealPlan(handSizes: number[], firstSeat = 0): DealStep[] {
+  const seats = handSizes.length, steps: DealStep[] = [], given = handSizes.map(() => 0);
+  for (let r = 0; r < 13; r++) for (let k = 0; k < seats; k++) {
+    const seat = (firstSeat + k) % seats;
+    if ((handSizes[seat] ?? 0) === 0) continue; // eliminated / empty seat receives nothing
+    given[seat]!++; steps.push({ seat, n: given[seat]! });
+  }
+  return steps;
+}
+/** Where a seat is, relative to the deck in the middle (50, 45), in cqw/cqh offsets. The viewer is at the bottom; the others follow clockwise from the left. */
+export function seatOffset(seat: number, mySeat: number, seats: number): { x: number; y: number } {
+  const rel = (seat - mySeat + seats) % seats;
+  if (rel === 0) return { x: 0, y: 34 };
+  const spot = seatPositions(seats - 1)[rel - 1] ?? { x: 50, y: 20 };
+  return { x: spot.x - 50, y: spot.y - 45 };
+}

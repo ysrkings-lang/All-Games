@@ -1,0 +1,90 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795622215198,
+      "tag": "0000_rummy_accounts_wallets_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795622611911,
+      "tag": "0001_harden_rummy_access_and_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795623718720,
+      "tag": "0002_round_coin_tables_signup_bonus",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795672645557,
+      "tag": "0003_pool_modes_and_2_4_6_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795672683488,
+      "tag": "0004_fix_join_coin_table_rejoin",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795672979875,
+      "tag": "0005_restrict_app_settings_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795673849447,
+      "tag": "0006_upi_qr_payments_chat_match_coins",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795673884823,
+      "tag": "0007_fix_table_coin_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795673912015,
+      "tag": "0008_fix_settle_forfeit_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795687265924,
+      "tag": "0009_social_game_records_and_private_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795687487873,
+      "tag": "0010_audited_social_controls_and_result_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795687728892,
+      "tag": "0011_free_social_tournaments_and_player_reports",
+      "breakpoints": true
+    }
+  ]
+}

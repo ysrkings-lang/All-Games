@@ -1,0 +1,18 @@
+import {createFileRoute} from '@tanstack/react-router';
+import {useSuspenseQuery} from '@tanstack/react-query';
+import {useState} from 'react';
+import {AccountShell} from '@/features/AccountShell';
+import {pageHead} from '@/features/meta';
+import {statementOptions} from '@/features/results-query';
+import {downloadCsv,downloadPdf} from '@/features/statement-export';
+import {modeLabel,type Mode} from '@/game/match';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
+import {Download} from 'lucide-react';
+const today=()=>new Date().toISOString().slice(0,10);
+export const Route=createFileRoute('/_authenticated/history')({head:()=>pageHead('Game statements','Your private verified JSK Rummy results and downloadable score statements.'),loader:({context})=>context.queryClient.ensureQueryData(statementOptions(new Date(Date.now()-30*86400000).toISOString().slice(0,10)+'T00:00:00.000Z',today()+'T23:59:59.999Z')),component:History});
+function History(){const [from,setFrom]=useState(()=>new Date(Date.now()-30*86400000).toISOString().slice(0,10));const [to,setTo]=useState(today);const [message,setMessage]=useState('');const {data}=useSuspenseQuery(statementOptions(from+'T00:00:00.000Z',to+'T23:59:59.999Z'));
+ function period(days:number){setFrom(new Date(Date.now()-(days-1)*86400000).toISOString().slice(0,10));setTo(today());}
+ return <AccountShell title="Game history & statements"><div className="mb-6 flex flex-wrap items-end gap-3">{[1,7,30].map((days,i)=><Button key={days} variant="secondary" onClick={()=>period(days)}>{['Daily','Weekly','Monthly'][i]}</Button>)}<div><Label htmlFor="from">From (UTC)</Label><Input id="from" type="date" max={to} value={from} onChange={e=>{if(e.target.value&&e.target.value<=to)setFrom(e.target.value);}}/></div><div><Label htmlFor="to">To (UTC)</Label><Input id="to" type="date" min={from} value={to} onChange={e=>{if(e.target.value&&e.target.value>=from)setTo(e.target.value);}}/></div><Button variant="outline" disabled={!data.statements.length} onClick={()=>downloadCsv(data)}><Download/>CSV</Button><Button variant="outline" disabled={!data.statements.length} onClick={()=>void downloadPdf(data).catch(()=>setMessage('PDF could not be downloaded. Try again.'))}><Download/>PDF</Button></div>{message&&<p role="alert">{message}</p>}{data.truncated&&<p role="status" className="text-destructive">More than 2,000 results. Choose a smaller date range for a complete statement.</p>}{!data.statements.length?<p className="text-muted-foreground">No completed online matches in this period.</p>:data.statements.map(s=><article key={s.room_id} className="border-t border-border py-6"><div className="flex flex-wrap justify-between gap-3"><h2 className="font-bold text-gold">{modeLabel(s.mode as Mode)} · {s.result}</h2><span className="text-sm text-muted-foreground">{new Date(s.completed_at).toLocaleString()}</span></div><p className="mt-2 break-all font-mono text-xs text-muted-foreground">{s.room_id}</p><div className="mt-4 flex flex-wrap gap-x-7 gap-y-2 text-sm"><span>{s.alias}</span><span>{s.player_count} players</span><span>Penalty {s.total_points}</span><span>{s.wins} wins</span><span>Position {s.position}</span><span>{s.duration_seconds}s</span><span>{s.coin_movement} virtual coins</span></div><div className="mt-4 flex flex-wrap gap-3 text-xs text-muted-foreground">{data.deals.filter(d=>d.room_id===s.room_id).map(d=><span key={d.round}>Deal {d.round}: {d.score} pts{d.winner?' · Won':''}</span>)}</div></article>)}</AccountShell>;
+}

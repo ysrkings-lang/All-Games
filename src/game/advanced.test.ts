@@ -1,0 +1,20 @@
+import {describe,it,expect} from 'vitest';
+import {createMatch,settleMatch,nextDeal,matchOver,matchWinners} from './match';
+import {scoreboard} from './scoreboard';
+import {advanceTimedTurn,applyAction} from './actions';
+import {FINANCIAL_FEATURES_ENABLED,DEPOSITS_ENABLED,requireSocialOnly,requireDepositsEnabled,turnWarning} from './social-policy';
+describe('advanced social gameplay',()=>{
+ for(const count of [2,3,4,5,6])it(`scoreboard covers ${count} seats`,()=>expect(scoreboard(createMatch(Array.from({length:count},(_,i)=>`Player_${i}`),101))).toHaveLength(count));
+ it('Pool 101 has 66 remaining after 35 penalties',()=>{const m=createMatch(['A','B'],101);m.totals['p0']=35;expect(scoreboard(m)[0]?.remaining).toBe(66);});
+ it('Pool 201 has 36 remaining after 165 penalties',()=>{const m=createMatch(['A','B'],201);m.totals['p0']=165;expect(scoreboard(m)[0]?.remaining).toBe(36);});
+ it('eliminates at the pool limit immediately',()=>{const m=createMatch(['A','B'],101);m.totals['p1']=101;expect(scoreboard(m)[1]?.status).toBe('Eliminated');expect(scoreboard(m)[1]?.remaining).toBe(0);});
+ for(const duration of [30,60] as const)it(`uses ${duration} seconds for a human turn`,()=>{const m=createMatch(['A','B'],1,duration);const n=applyAction(m,0,{type:'draw'});expect(n.deadline-Date.now()).toBeGreaterThan(duration*1000-100);expect(n.deadline-Date.now()).toBeLessThanOrEqual(duration*1000);});
+ it('does not begin the next deal before eight seconds',()=>{const m=createMatch(['A','B'],101);m.table.phase='over';m.table.winner='p0';const n=settleMatch(m);expect(advanceTimedTurn(n,(n.nextDealAt??0)-1)).toBe(n);expect(advanceTimedTurn(n,n.nextDealAt??0).round).toBe(2);});
+ it('never starts a new session after hand-to-hand',()=>{const m=createMatch(['A','B'],1);m.table.phase='over';m.table.winner='p0';const n=settleMatch(m);expect(advanceTimedTurn(n,Date.now()+60000)).toBe(n);});
+ it('Best of Three continues beyond three deals until two wins',()=>{let m=createMatch(['A','B','C'],300);for(const winner of ['p0','p1','p2']){m.table.phase='over';m.table.winner=winner;m=settleMatch(m);expect(matchOver(m)).toBe(false);m=nextDeal(m);}m.table.phase='over';m.table.winner='p1';m=settleMatch(m);expect(matchOver(m)).toBe(true);expect(matchWinners(m)).toEqual(['p1']);});
+ it('the old cash-reward and manual-payout actions are refused whatever the flag says',()=>{expect(typeof FINANCIAL_FEATURES_ENABLED).toBe('boolean');expect(()=>requireSocialOnly()).toThrow('disabled');});
+ it('the deposit guard follows the switch (owner decision)',()=>{if(DEPOSITS_ENABLED)expect(()=>requireDepositsEnabled()).not.toThrow();else expect(()=>requireDepositsEnabled()).toThrow('Deposits are switched off.');});
+ it('fast warning starts at 10 seconds',()=>expect(turnWarning(10,30)).toBe('warning'));
+ it('normal warning starts at 15 seconds',()=>expect(turnWarning(15,60)).toBe('warning'));
+ it('critical warning starts at 5 seconds',()=>expect(turnWarning(5,60)).toBe('critical'));
+});

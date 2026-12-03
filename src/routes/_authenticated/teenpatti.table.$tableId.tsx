@@ -1,0 +1,660 @@
+import { useGameHeartbeat } from "@/features/presence/useGameHeartbeat";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { InviteFriends } from "@/components/social/InviteFriends";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  ArrowLeft,
+  Coins,
+  Copy,
+  Eye,
+  Hand,
+  Play,
+  ScrollText,
+  ShieldCheck,
+  Trophy,
+  UserPlus,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { PlayerAvatar } from "@/components/teenpatti/PlayerAvatar";
+import { PlayingCard } from "@/components/teenpatti/PlayingCard";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { supabase } from "@/integrations/supabase/client";
+import { formatChips } from "@/features/teenpatti/avatars";
+import { useAuthSession } from "@/features/teenpatti/session";
+import {
+  addBotToTable,
+  getTableState,
+  joinTable,
+  leaveTable,
+  performGameAction,
+  startRound,
+} from "@/features/teenpatti/game.functions";
+import { casinoSound } from "@/features/teenpatti/sounds";
+import { calculateRequiredBet, type Card } from "@/features/teenpatti/engine";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/teenpatti/table/$tableId")({
+  head: () => ({
+    meta: [
+      { title: "Live Table — JSK TEEN PATTI" },
+      { name: "description", content: "Play real-time multiplayer Teen Patti on JSK Royal Felt." },
+      { property: "og:title", content: "Live Table — JSK TEEN PATTI" },
+      { property: "og:description", content: "Play real-time multiplayer Teen Patti on JSK Royal Felt." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: LiveTablePage,
+});
+
+// Positions around the oval felt (index 0 is bottom center for current player; 1..5 clockwise)
+const SEAT_POSITIONS = [
+  "bottom-2 left-1/2 -translate-x-1/2",
+  "bottom-[24%] left-2 sm:left-4",
+  "top-[18%] left-2 sm:left-4",
+  "top-2 left-1/2 -translate-x-1/2",
+  "top-[18%] right-2 sm:right-4",
+  "bottom-[24%] right-2 sm:right-4",
+] as const;
+
+function LiveTablePage() {
+  const { tableId } = Route.useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user, loading: authLoading, refreshAccount } = useAuthSession();
+  useGameHeartbeat("teenpatti", tableId, Boolean(user?.id));
+
+  const getStateFn = useServerFn(getTableState);
+  const joinFn = useServerFn(joinTable);
+  const leaveFn = useServerFn(leaveTable);
+  const addBotFn = useServerFn(addBotToTable);
+  const startRoundFn = useServerFn(startRound);
+  const actionFn = useServerFn(performGameAction);
+
+  const [connected, setConnected] = useState(true);
+  const [soundOn, setSoundOn] = useState(casinoSound.enabled);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const lastRoundStatusRef = useRef<string | null>(null);
+
+  const stateQuery = useQuery({
+    queryKey: ["table-state", tableId],
+    queryFn: () => getStateFn({ data: { tableId } }),
+    enabled: Boolean(user?.id),
+    refetchInterval: 4000,
+  });
+
+  const invalidateTable = () => {
+    void queryClient.invalidateQueries({ queryKey: ["table-state", tableId] });
+    void refreshAccount();
+  };
+
+  // Realtime subscription + presence
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`jsk-table-${tableId}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tp_tables", filter: `id=eq.${tableId}` }, invalidateTable)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tp_seats", filter: `table_id=eq.${tableId}` }, invalidateTable)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tp_rounds", filter: `table_id=eq.${tableId}` }, invalidateTable)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "tp_events", filter: `table_id=eq.${tableId}` }, invalidateTable)
+      .subscribe((status) => {
+        setConnected(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [tableId, user?.id]);
+
+  const joinMutation = useMutation({
+    mutationFn: () => joinFn({ data: { tableId } }),
+    onSuccess: () => {
+      casinoSound.play("chip");
+      toast.success("Seated at the table!");
+      invalidateTable();
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Could not join table"),
+  });
+
+  const leaveMutation = useMutation({
+    mutationFn: () => leaveFn({ data: { tableId } }),
+    onSuccess: () => {
+      void navigate({ to: "/teenpatti" });
+    },
+  });
+
+  const addBotMutation = useMutation({
+    mutationFn: () => addBotFn({ data: { tableId } }),
+    onSuccess: (res) => {
+      toast.success(`${res.name} joined the table`);
+      invalidateTable();
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Could not add player"),
+  });
+
+  const startMutation = useMutation({
+    mutationFn: () => startRoundFn({ data: { tableId } }),
+    onSuccess: () => {
+      casinoSound.play("deal");
+      invalidateTable();
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Could not deal hand"),
+  });
+
+  const actionMutation = useMutation({
+    mutationFn: (
+      action:
+        | "see"
+        | "blind"
+        | "chaal"
+        | "raise"
+        | "pack"
+        | "side_show_request"
+        | "side_show_accept"
+        | "side_show_decline"
+        | "show"
+        | "timeout_check"
+        | "bot_turn",
+    ) => actionFn({ data: { tableId, action } }),
+    onSuccess: (_res, action) => {
+      if (action === "see") casinoSound.play("see");
+      else if (action === "pack") casinoSound.play("pack");
+      else if (action === "side_show_request") casinoSound.play("sideshow");
+      else if (action !== "timeout_check" && action !== "bot_turn") casinoSound.play("chip");
+      invalidateTable();
+    },
+    onError: (err, action) => {
+      if (action !== "timeout_check" && action !== "bot_turn") {
+        toast.error(err instanceof Error ? err.message : "Action failed");
+      }
+    },
+  });
+
+  const state = stateQuery.data;
+  const round = state?.round;
+  const seats = state?.seats ?? [];
+  const mySeatIndex = state?.mySeatIndex ?? null;
+  const mySeat = seats.find((s) => s.seat_index === mySeatIndex) ?? null;
+
+  // Celebrate winner sound once per finished round
+  useEffect(() => {
+    if (round?.status === "finished" && lastRoundStatusRef.current === "playing") {
+      casinoSound.play("win");
+    }
+    lastRoundStatusRef.current = round?.status ?? null;
+  }, [round?.status]);
+
+  // Turn countdown timer + timeout auto-pack trigger
+  useEffect(() => {
+    if (!round || round.status !== "playing" || !round.turn_deadline_at) {
+      setSecondsLeft(0);
+      return;
+    }
+    const deadline = new Date(round.turn_deadline_at).getTime();
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left <= 5 && left > 0 && round.current_turn_seat === mySeatIndex) {
+        casinoSound.play("tick");
+      }
+      if (left === 0 && !actionMutation.isPending) {
+        actionMutation.mutate("timeout_check");
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [round?.id, round?.status, round?.turn_deadline_at, round?.current_turn_seat]);
+
+  // Automatically drive server-side bot turn after a natural 1.3s pause
+  useEffect(() => {
+    if (!round || round.status !== "playing" || !state?.hasPendingAutoTurn) return;
+
+    const timer = window.setTimeout(() => {
+      if (!actionMutation.isPending) {
+        actionMutation.mutate("bot_turn");
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [round?.id, round?.status, round?.current_turn_seat, round?.side_show_to_seat, round?.pot, state?.hasPendingAutoTurn]);
+
+  // Rotate seats so current player always sits at visual slot 0 (bottom center)
+  const rotatedSeats = useMemo(() => {
+    const offset = mySeatIndex ?? 0;
+    return seats.map((seat) => ({
+      seat,
+      visualSlot: (seat.seat_index - offset + 6) % 6,
+    }));
+  }, [seats, mySeatIndex]);
+
+  if (authLoading) {
+    return <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">Loading JSK Table...</div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 gap-4 text-center">
+        <h1 className="font-display text-2xl font-bold text-primary">Sign In to Sit at the Table</h1>
+        <Link to="/auth" search={{ next: "/teenpatti", admin: false }} className="jsk-gold-gradient rounded-xl px-6 py-3 font-bold text-primary-foreground">
+          Sign In / Create Account
+        </Link>
+      </div>
+    );
+  }
+
+  if (stateQuery.isLoading || !state) {
+    return <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">Connecting to live royal table...</div>;
+  }
+
+  const { table, mode, events, myCards, myHandLabel } = state;
+  const activePlayingSeats = seats.filter((s) => s.status === "playing");
+  const isMyTurn = Boolean(round && round.status === "playing" && round.current_turn_seat === mySeatIndex && round.side_show_to_seat === null);
+  const isChallengedForSideShow = Boolean(round && round.status === "playing" && round.side_show_to_seat === mySeatIndex);
+  const jokerCard = (round?.joker_card as Card | null) ?? null;
+  const revealedHands = (round?.revealed_hands as Record<string, { cards: Card[]; label: string }> | null) ?? null;
+
+  const normalBet = round
+    ? calculateRequiredBet({
+        currentStake: round.current_stake,
+        isSeen: Boolean(mySeat?.is_seen),
+        isRaise: false,
+        chaalLimit: table.chaal_limit,
+      }).betAmount
+    : table.boot_amount;
+
+  const raiseBet = round
+    ? calculateRequiredBet({
+        currentStake: round.current_stake,
+        isSeen: Boolean(mySeat?.is_seen),
+        isRaise: true,
+        chaalLimit: table.chaal_limit,
+      }).betAmount
+    : table.boot_amount * 2;
+
+  const canShow = isMyTurn && activePlayingSeats.length === 2;
+  const canSideShow = isMyTurn && activePlayingSeats.length >= 3 && Boolean(mySeat?.is_seen);
+
+  const copyRoomCode = () => {
+    if (!table.room_code) return;
+    void navigator.clipboard.writeText(table.room_code);
+    toast.success(`Room code ${table.room_code} copied!`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
+      {/* Top Table HUD */}
+      <header className="flex items-center justify-between gap-2 border-b border-border bg-card/90 px-3 py-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0"
+            onClick={() => {
+              if (mySeat) leaveMutation.mutate();
+              else void navigate({ to: "/teenpatti" });
+            }}
+            aria-label="Leave table"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="font-display text-sm font-bold text-primary truncate">{table.name}</h1>
+              <span className="rounded bg-emerald-felt/60 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
+                {table.mode_id}
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Boot {formatChips(table.boot_amount)} • Chaal Limit {formatChips(table.chaal_limit)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {table.room_code && table.is_private && <InviteFriends game="teenpatti" code={table.room_code} compact />}
+          {table.room_code && (
+            <Button variant="outline" size="sm" onClick={copyRoomCode} className="h-8 px-2 text-xs border-primary/40">
+              <Copy className="h-3 w-3 mr-1 text-primary" /> {table.room_code}
+            </Button>
+          )}
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold",
+              connected ? "bg-emerald-deep text-emerald-400" : "bg-crimson/20 text-crimson",
+            )}
+          >
+            {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            <span className="hidden sm:inline">{connected ? "Live" : "Reconnecting"}</span>
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => {
+              const next = !soundOn;
+              casinoSound.enabled = next;
+              setSoundOn(next);
+            }}
+            aria-label="Toggle sound"
+          >
+            {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </Button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Audit log">
+                <ScrollText className="h-4 w-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="bg-card border-border w-80 sm:w-96">
+              <SheetHeader>
+                <SheetTitle className="font-display text-primary flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4" /> Round Audit & Fairness
+                </SheetTitle>
+              </SheetHeader>
+              <div className="mt-4 space-y-3 text-xs">
+                {mode && <p className="text-muted-foreground">{mode.description}</p>}
+                {round && (
+                  <div className="rounded-lg border border-border bg-background/60 p-2.5">
+                    <div className="text-[10px] uppercase text-muted-foreground">Server CSPRNG Seed Hash</div>
+                    <div className="font-mono text-[11px] break-all text-primary mt-0.5">{round.seed_hash}</div>
+                  </div>
+                )}
+                <div className="space-y-1.5 max-h-[60vh] overflow-y-auto">
+                  {events.map((ev) => (
+                    <div key={ev.id} className="flex items-center justify-between rounded bg-background/50 px-2.5 py-1.5">
+                      <span>
+                        <strong>{ev.actor_name}</strong> · {ev.event_type.replace(/_/g, " ")}
+                      </span>
+                      {ev.amount > 0 && <span className="text-primary font-bold">{formatChips(ev.amount)}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </header>
+
+      {/* Main Casino Felt Arena */}
+      <main className="flex-1 flex flex-col items-center justify-center px-2 sm:px-6 py-4 relative">
+        <div className="relative w-full max-w-3xl h-[470px] sm:h-[520px] flex items-center justify-center">
+          {/* Oval Emerald Felt */}
+          <div className="jsk-felt-table relative w-[92%] sm:w-[86%] h-[320px] sm:h-[360px] rounded-[160px] flex flex-col items-center justify-center p-4 text-center">
+            <div className="pointer-events-none absolute inset-4 rounded-[140px] border border-primary/25" />
+
+            {/* Center Pot & Joker */}
+            <div className="z-10 flex flex-col items-center gap-1.5">
+              <span className="font-display text-[11px] uppercase tracking-[0.2em] text-primary/80">
+                JSK {table.mode_id.toUpperCase()}
+              </span>
+
+              <div className="flex items-center gap-2 rounded-full border border-primary/50 bg-background/75 px-4 py-1.5 shadow-lg">
+                <Coins className="h-4 w-4 text-primary" />
+                <span className="font-display text-lg sm:text-xl font-bold text-primary">
+                  {formatChips(round?.pot ?? 0)}
+                </span>
+              </div>
+
+              {round?.status === "playing" && (
+                <div className="flex items-center gap-2 text-[11px] text-foreground/85">
+                  <span>Stake: {formatChips(round.current_stake)}</span>
+                  <span>•</span>
+                  <span className={cn("font-bold", secondsLeft <= 6 ? "text-crimson" : "text-primary")}>
+                    {secondsLeft}s
+                  </span>
+                </div>
+              )}
+
+              {jokerCard && (
+                <div className="mt-1 flex items-center gap-2 rounded-lg bg-background/60 px-2.5 py-1 border border-primary/40">
+                  <span className="text-[10px] font-bold uppercase text-primary">Wild Joker</span>
+                  <PlayingCard card={jokerCard} size="xs" isJoker />
+                </div>
+              )}
+
+              {/* Winner Celebration Overlay */}
+              {round?.status === "finished" && (
+                <div className="jsk-winner-banner mt-1 rounded-xl border border-primary bg-background/90 px-4 py-2 shadow-2xl">
+                  <div className="flex items-center justify-center gap-1.5 text-primary font-display font-bold text-sm">
+                    <Trophy className="h-4 w-4" />
+                    <span>{round.winner_name} Won {formatChips(round.pot)}!</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">{round.winner_hand_label}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Positioned Player Seats Around Table */}
+          {rotatedSeats.map(({ seat, visualSlot }) => {
+            const isTurn = round?.status === "playing" && round.current_turn_seat === seat.seat_index;
+            const isDealer = round?.dealer_seat === seat.seat_index;
+            const isMe = seat.seat_index === mySeatIndex;
+            const isPacked = seat.status === "packed";
+            const revealed = revealedHands?.[String(seat.seat_index)];
+            const cardsToShow: Card[] | null =
+              revealed?.cards ?? (isMe && myCards ? myCards : null);
+
+            return (
+              <div
+                key={seat.id}
+                className={cn(
+                  "absolute z-20 flex flex-col items-center gap-1 transition-all",
+                  SEAT_POSITIONS[visualSlot],
+                  isPacked && "opacity-45 grayscale",
+                )}
+              >
+                {/* Seat Cards */}
+                {round && seat.status !== "seated" && (
+                  <div className="flex items-center -space-x-2.5 mb-0.5">
+                    {cardsToShow ? (
+                      cardsToShow.slice(0, isMe ? 6 : 3).map((card, idx) => (
+                        <PlayingCard
+                          key={`${card.rank}-${card.suit}-${idx}`}
+                          card={card}
+                          size={isMe ? "sm" : "xs"}
+                          delayMs={idx * 70}
+                          isJoker={
+                            (table.mode_id === "joker" && jokerCard?.rank === card.rank) ||
+                            (table.mode_id === "ak47" && ["A", "K", "4", "7"].includes(card.rank))
+                          }
+                        />
+                      ))
+                    ) : (
+                      [0, 1, 2].map((i) => (
+                        <PlayingCard key={i} faceDown size={isMe ? "sm" : "xs"} delayMs={i * 70} />
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* Avatar & Info Pill */}
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full border bg-card/95 pr-2.5 pl-1 py-1 shadow-lg max-w-[132px] sm:max-w-[160px]",
+                    isTurn ? "border-primary ring-2 ring-primary/50" : "border-border",
+                  )}
+                >
+                  <PlayerAvatar avatarId={seat.avatarId} size="sm" isActiveTurn={isTurn} isDealer={isDealer} />
+                  <div className="min-w-0 leading-tight text-left">
+                    <div className="text-[11px] font-bold truncate">
+                      {isMe ? "You" : seat.displayName}{!isMe && seat.is_bot && <span className="ml-1 rounded border border-primary/60 px-1 text-[9px] font-bold text-primary">AI</span>}
+                    </div>
+                    <div className="text-[10px] text-primary font-semibold">{formatChips(seat.chips)}</div>
+                  </div>
+                </div>
+
+                {/* Action / Status Badge */}
+                <div className="flex items-center gap-1">
+                  {stateQuery.data?.reconnectingSeats?.includes(seat.seat_index) && (
+                    <span data-testid="seat-reconnecting" className="rounded-full border border-primary bg-background/90 px-2 py-0.5 text-[9px] font-semibold uppercase text-primary">Reconnecting…</span>
+                  )}
+                  {seat.last_action && (
+                    <span className="rounded-full bg-background/90 border border-border px-2 py-0.5 text-[9px] font-semibold uppercase text-foreground">
+                      {seat.last_action}
+                    </span>
+                  )}
+                  {seat.status === "playing" && (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                        seat.is_seen ? "bg-primary/20 text-primary" : "bg-secondary text-secondary-foreground",
+                      )}
+                    >
+                      {seat.is_seen ? "Seen" : "Blind"}
+                    </span>
+                  )}
+                </div>
+
+                {isMe && myHandLabel && mySeat?.is_seen && round?.status === "playing" && (
+                  <span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+                    {myHandLabel}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Side Show Challenge Banner */}
+        {isChallengedForSideShow && (
+          <div className="mt-2 w-full max-w-md rounded-xl border border-primary bg-card p-3 flex items-center justify-between gap-3 shadow-xl">
+            <div className="text-xs">
+              <p className="font-bold text-primary">Side Show Requested!</p>
+              <p className="text-muted-foreground">Accept to compare cards privately. Lower hand packs.</p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <Button
+                size="sm"
+                onClick={() => actionMutation.mutate("side_show_accept")}
+                className="jsk-gold-gradient text-primary-foreground font-bold border-0"
+              >
+                Accept
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => actionMutation.mutate("side_show_decline")}>
+                Decline
+              </Button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Bottom Action Controls */}
+      <footer className="border-t border-border bg-card/95 backdrop-blur-md px-3 py-3">
+        <div className="mx-auto max-w-3xl">
+          {!mySeat ? (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                {seats.length}/{table.max_players} seated • Min {formatChips(table.boot_amount * 2)} chips
+              </p>
+              <Button
+                disabled={joinMutation.isPending}
+                onClick={() => joinMutation.mutate()}
+                className="jsk-gold-gradient text-primary-foreground font-bold border-0 px-6"
+              >
+                {joinMutation.isPending ? "Sitting..." : "Take a Seat"}
+              </Button>
+            </div>
+          ) : !round || round.status !== "playing" ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {seats.length < table.max_players && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={addBotMutation.isPending}
+                    onClick={() => addBotMutation.mutate()}
+                    className="border-primary/40"
+                  >
+                    <UserPlus className="h-4 w-4 mr-1.5 text-primary" />
+                    Find Player
+                  </Button>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  {seats.length < 2 ? "Waiting for players to join..." : `${seats.length} players ready`}
+                </span>
+              </div>
+              <Button
+                disabled={seats.length < 2 || startMutation.isPending}
+                onClick={() => startMutation.mutate()}
+                className="jsk-gold-gradient text-primary-foreground font-bold border-0 px-6"
+              >
+                <Play className="h-4 w-4 mr-1.5 fill-current" />
+                {startMutation.isPending ? "Dealing..." : "Deal New Hand"}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={!isMyTurn || actionMutation.isPending}
+                onClick={() => actionMutation.mutate("pack")}
+                className="h-11 font-bold"
+              >
+                Pack
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={mySeat.status !== "playing" || mySeat.is_seen || actionMutation.isPending}
+                onClick={() => actionMutation.mutate("see")}
+                className="h-11 border-primary/40 font-semibold"
+              >
+                <Eye className="h-3.5 w-3.5 mr-1 text-primary" />
+                {mySeat.is_seen ? "Seen" : "See"}
+              </Button>
+
+              <Button
+                size="sm"
+                disabled={!isMyTurn || actionMutation.isPending}
+                onClick={() => actionMutation.mutate(mySeat.is_seen ? "chaal" : "blind")}
+                className="h-11 jsk-gold-gradient text-primary-foreground font-bold border-0"
+              >
+                {mySeat.is_seen ? "Chaal" : "Blind"} {formatChips(normalBet)}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!isMyTurn || actionMutation.isPending}
+                onClick={() => actionMutation.mutate("raise")}
+                className="h-11 font-bold border border-primary/40"
+              >
+                2x {formatChips(raiseBet)}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!canSideShow || actionMutation.isPending}
+                onClick={() => actionMutation.mutate("side_show_request")}
+                className="h-11 text-xs font-semibold"
+              >
+                Side Show
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!canShow || actionMutation.isPending}
+                onClick={() => actionMutation.mutate("show")}
+                className="h-11 border-primary text-primary font-bold"
+              >
+                <Hand className="h-3.5 w-3.5 mr-1" /> Show
+              </Button>
+            </div>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+}
