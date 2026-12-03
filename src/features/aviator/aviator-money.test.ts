@@ -93,13 +93,20 @@ describe('Aviator money logic (real SQL in a temporary PostgreSQL)', () => {
     // MUTATION CHECK switch (temporary experiments only): AV_MUTATE=<name> installs a deliberately broken COPY of one function in this throw-away database.
     const mutate = process.env['AV_MUTATE'];
     const swap = async (file: string, name: string, from: string | RegExp, to: string) => { const src = fn(file, name); const out = src.replace(from, to); if (out === src) throw new Error(`mutation did not apply to ${name}`); await q(out); };
-    if (mutate === 'cashout-gt') await swap('0032_one_wallet.sql', 'av_cash_out', "IF v_now >= s.crash_at THEN RAISE EXCEPTION 'Too late", "IF v_now > s.crash_at THEN RAISE EXCEPTION 'Too late");
     if (mutate === 'pay-plus-one') await swap('0032_one_wallet.sql', 'av_engine_pay_bet', "v_pay := trunc(b.amount * p_mult, CASE WHEN b.user_id IS NULL THEN 2 ELSE 0 END);", "v_pay := trunc(b.amount * p_mult, CASE WHEN b.user_id IS NULL THEN 2 ELSE 0 END) + 1;");
     if (mutate === 'double-cashout') {
       await q(`alter table av_cashouts drop constraint av_cashouts_bet_id_key`);
       await swap('0032_one_wallet.sql', 'av_engine_pay_bet', "AND status = 'active' FOR UPDATE", "FOR UPDATE");
       await q((fn('0032_one_wallet.sql', 'av_engine_pay_bet')).replace("AND status = 'active' FOR UPDATE", "FOR UPDATE").replace("'av-win:' || b.id::text", "'av-win:' || b.id::text || clock_timestamp()::text"));
     }
+    // EXACT-TIE support: the real function reads the server clock, which always moves on, so a tie with the crash instant cannot be produced with the real clock.
+    // Test copy = the SAME function text (checked in test 2c); only its search_path lists public before pg_catalog so that a controllable clock_timestamp() in public is used by it
+    // (and by nothing else). Without test.frozen_now set, that clock is the real one.
+    await q(`create or replace function public.clock_timestamp() returns timestamptz language sql volatile as $$ select coalesce(nullif(current_setting('test.frozen_now', true), '')::timestamptz, pg_catalog.clock_timestamp()) $$`);
+    let cashOut = fn('0032_one_wallet.sql', 'av_cash_out');
+    if (mutate === 'cashout-gt') { const m = cashOut.replace("IF v_now >= s.crash_at THEN RAISE EXCEPTION 'Too late", "IF v_now > s.crash_at THEN RAISE EXCEPTION 'Too late"); if (m === cashOut) throw new Error('mutation did not apply'); cashOut = m; }
+    const shadowed = cashOut.replace('SET search_path = public AS', 'SET search_path = public, pg_catalog AS'); if (shadowed === cashOut) throw new Error('search_path not found in av_cash_out');
+    await q(shadowed);
     await q(`update av_config set value = 'false'::jsonb where key = 'demo_bots_enabled'`); // no computer bettors unless a test adds one
   }, 180_000);
 
@@ -164,6 +171,42 @@ describe('Aviator money logic (real SQL in a temporary PostgreSQL)', () => {
     expect(src).toMatch(/IF v_now >= s\.crash_at THEN RAISE EXCEPTION 'Too late/);     // equal instant = too late
     expect(src).toMatch(/least\(v_m, s\.crash_point\)/);                               // never above the crash point
   });
+
+
+  // ---------------------------------------------------------------- 2c. exact tie with the crash instant
+  it('2c. the test copy of av_cash_out is the real function text (only its search_path differs)', async () => {
+    if (process.env['AV_MUTATE']) return;                                     // under a mutation experiment the copy is deliberately different
+    const real = fn('0032_one_wallet.sql', 'av_cash_out');
+    const body = (t: string) => { const tag = /\$[A-Za-z_]*\$/.exec(t)![0]; const i = t.indexOf(tag) + tag.length; return t.slice(i, t.indexOf(tag, i)); };
+    expect((await q(`select prosrc from pg_proc where proname = 'av_cash_out'`))[0].prosrc).toBe(body(real));
+  });
+
+  it('2d. EXACT TIE: when the server clock equals the crash instant to the microsecond, the cash-out is refused; 1 microsecond earlier it is accepted', async () => {
+    const a = await newUser(1000);
+    const r = await newRound(); const b = await bet(a, 1, 100);
+    await fly(r, 3.0, 5000);                                                  // in flight; the real clock is still ~10 s before the crash
+    const crashAt = (await q(`select crash_at::text t from av_seeds where round_id = $1`, [r]))[0].t as string;
+    await as(a);
+    // the clock stands exactly on the crash instant
+    await q('begin'); await q(`select set_config('test.frozen_now', $1, true)`, [crashAt]);
+    await expect(q(`select av_cash_out($1)`, [b.bet_id])).rejects.toThrow(/Too late/);
+    await q('rollback');
+    expect(await coins(a)).toBe(900); expect((await bets(r))[0].status).toBe('active');
+    // one microsecond earlier: accepted, at most the crash point
+    await q('begin'); await q(`select set_config('test.frozen_now', ($1::timestamptz - interval '1 microsecond')::text, true)`, [crashAt]);
+    const res = (await q(`select av_cash_out($1) as r`, [b.bet_id]))[0].r as { multiplier: number; payout: number };
+    await q('rollback');
+    expect(res.multiplier).toBeLessThanOrEqual(3.0); expect(res.multiplier).toBeGreaterThan(2.9); expect(Number(res.payout)).toBe(Math.floor(100 * Number(res.multiplier)));
+  }, 60_000);
+
+  it('2e. (literal method) crash time = transaction start: refused; note this is NOT an exact tie because the clock has moved on by the time of the call', async () => {
+    const a = await newUser(1000);
+    const r = await newRound(); const b = await bet(a, 1, 100);
+    await fly(r, 3.0, 5000); await as(a);
+    await q('begin'); await q(`update av_seeds set crash_at = now() where round_id = $1`, [r]);
+    await expect(q(`select av_cash_out($1)`, [b.bet_id])).rejects.toThrow(/Too late/);
+    await q('rollback');
+  }, 60_000);
 
   // ---------------------------------------------------------------- 3. the crash point is server-side and secret
   it('3. the crash point and seed are hidden until the crash; afterwards they match the published hash and the formula', async () => {
