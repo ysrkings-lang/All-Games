@@ -16,11 +16,11 @@ export interface StartPlan { names: string[]; bots: boolean[] }
  * seats get computer players (real first names, never the same as a person's name). Without it only the joined people play.
  * Throws the message to show when the room cannot start yet.
  */
-export function planStart(humans: string[], capacity: number, fillBots: boolean, rnd: () => number = Math.random): StartPlan {
+export function planStart(humans: string[], capacity: number, fillBots: boolean, rnd: () => number = Math.random, maxBots: number = Number.POSITIVE_INFINITY): StartPlan {
   if (fillBots ? humans.length < 1 : humans.length < 2) throw new Error(fillBots ? 'Join the room first.' : 'Wait for at least one friend, or fill empty seats with computer players.');
   if (humans.length > capacity) throw new Error('The room has more players than seats.');
   if (!fillBots) return { names: [...humans], bots: humans.map(() => false) };
-  const extra = seatNames(capacity - humans.length, humans, rnd);
+  const extra = seatNames(Math.max(0, Math.min(capacity - humans.length, maxBots)), humans, rnd);
   return { names: [...humans, ...extra], bots: [...humans.map(() => false), ...extra.map(() => true)] };
 }
 

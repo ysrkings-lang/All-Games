@@ -42,13 +42,14 @@ describe('platform fee: maths', () => {
       [25, [human(), human()], [0]], [100, [human(), human(), human(), human()], [3]], [500, [human(), human(), human(), human()], [0, 1]],
       [1000, [human(), dropper(), human()], [1 - 1]], [3000, [human(), human(50), bot], [0]], [25, [human(), human(), human(3)], [2]], [50_000, [human(), human(), bot, bot, bot, human()], [5]],
     ];
-    for (const [level, seats, winners] of cases) { const r = settleCoins(level, seats, winners); expect(r.deltas.reduce((a, b) => a + b, 0) + r.fee).toBe(0); expect(r.fee).toBeGreaterThanOrEqual(0); }
+    for (const [level, seats, winners] of cases) { const r = settleCoins(level, seats, winners); expect(r.deltas.reduce((a, b) => a + b, 0) + r.fee).toBe(0); if (seats.every((s) => s.human)) expect(r.fee).toBeGreaterThanOrEqual(0); }
   });
   it('a winner never ends with fewer coins than before the match', () => {
     for (const bal of [0, 1, 5, 30, 500]) { const r = settleCoins(500, [human(), human(bal)], [0]); expect(r.deltas[0]).toBeGreaterThanOrEqual(0); }
   });
-  it('a computer win, a computer-only table and a draw have no fee', () => {
-    expect(settleCoins(100, [human(), bot], [1]).fee).toBe(0);
+  it('a computer win keeps what the person paid, a computer-only table and a draw have no fee', () => {
+    expect(settleCoins(100, [human(), bot], [1]).fee).toBe(100);
+    expect(settleCoins(100, [bot, bot], [0]).fee).toBe(0);
     expect(settleCoins(100, [human(), human()], [0, 1]).fee).toBe(0);
     expect(settleCoins(100, [human(), human()], []).fee).toBe(0);
   });

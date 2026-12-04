@@ -26,7 +26,7 @@ export function ScoresButton({ lines }: { lines: ScoreLine[] }) {
           <div className="bg-secondary px-[1.2cqw] py-[0.8cqh] font-bold uppercase tracking-wide text-[1.8cqh]">Live scores</div>
           {lines.map((l) => (
             <div key={l.name} className={cn('flex items-center justify-between gap-[1cqw] px-[1.2cqw] py-[0.8cqh]', l.me && 'bg-success font-bold text-success-foreground')}>
-              <span className="truncate">{l.active ? '▶ ' : ''}{l.me ? 'You' : l.name}{l.bot && !l.me && <span className="ml-[0.4cqw] rounded border border-gold px-[0.3cqw] text-[1.3cqh] text-gold">AI</span>}</span>
+              <span className="truncate">{l.active ? '▶ ' : ''}{l.me ? 'You' : l.name}{l.bot && !l.me && <span className="ml-[0.4cqw] text-[1.1cqh] font-semibold text-gold/70">AI</span>}</span>
               <span className="shrink-0">{l.score === '' ? '0 pts' : /pts/.test(l.score) ? l.score : `${l.score} pts`}</span>
             </div>
           ))}

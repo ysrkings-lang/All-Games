@@ -7,7 +7,7 @@ const human = (balance = 1000) => ({ human: true, balance });
 const bot = { human: false, balance: 0 };
 const dropper = (balance = 1000) => ({ human: true, balance, dropped: true });
 
-describe('settleCoins (coins move only between real people)', () => {
+describe('settleCoins (computers are backed by the house reserve, migration 0044)', () => {
   it('25-coin table, 2 people: the loser loses 25, the other person gains 20 and the house gets 5 (10% of the 50 staked)', () => {
     const r = settleCoins(25, [human(), human()], [1]);
     expect(r.deltas).toEqual([-25, 20]); expect(r.pot).toBe(25); expect(r.fee).toBe(5);
@@ -18,30 +18,30 @@ describe('settleCoins (coins move only between real people)', () => {
   it('4 people: the losers pay 1,500, the winner gains 1,300, the house gets 200 (10% of the 2,000 staked)', () => {
     expect(settleCoins(500, [human(), human(), human(), human()], [2]).deltas).toEqual([-500, -500, 1300, -500]);
   });
-  it('a person who beats computers wins nothing: computers do not pay', () => {
-    expect(settleCoins(100, [human(), bot, bot], [0]).deltas).toEqual([0, 0, 0]);
+  it('a person who beats 2 computers wins their stakes from the reserve: 200 less the 10% fee of the 300 staked = 170', () => {
+    expect(settleCoins(100, [human(), bot, bot], [0])).toMatchObject({ deltas: [170, 0, 0], pot: 200, fee: -170 });
   });
   it('2 people and 3 computers: only the two people count, so the winner gains 80 of the other person\'s 100', () => {
-    expect(settleCoins(100, [human(), human(), bot, bot, bot], [0]).deltas).toEqual([80, -100, 0, 0, 0]);
+    expect(settleCoins(100, [human(), human(), bot, bot, bot], [0]).deltas).toEqual([350, -100, 0, 0, 0]);
   });
-  it('a computer wins: nobody is charged', () => {
+  it('a computer wins: every person pays the level and it goes to the house reserve', () => {
     const r = settleCoins(100, [human(), human(), bot, bot], [2]);
-    expect(r.deltas).toEqual([0, 0, 0, 0]); expect(r.pot).toBe(0);
+    expect(r.deltas).toEqual([-100, -100, 0, 0]); expect(r.pot).toBe(200); expect(r.fee).toBe(200);
   });
   it('a person who left mid-match pays like any other loser (when a person wins)', () => {
-    expect(settleCoins(1000, [human(), human(), bot], [0]).deltas).toEqual([800, -1000, 0]);
+    expect(settleCoins(1000, [human(), human(), bot], [0]).deltas).toEqual([1700, -1000, 0]);
   });
-  it('a person who leaves a table of computers pays nothing', () => {
-    expect(settleCoins(1000, [human(), bot], [1]).deltas).toEqual([0, 0]);
+  it('a person who leaves a table of computers pays the level to the house like any other loser', () => {
+    expect(settleCoins(1000, [human(), bot], [1]).deltas).toEqual([-1000, 0]);
   });
   it('a balance never goes below 0: the loser pays only what he has (30), the winner gains 24 and the house gets 6', () => {
-    expect(settleCoins(500, [human(), human(30), bot], [0]).deltas).toEqual([24, -30, 0]);
+    expect(settleCoins(500, [human(), human(30), bot], [0]).deltas).toEqual([451, -30, 0]);
   });
   it('a tie between two people splits what the losers paid', () => {
     expect(settleCoins(100, [human(), human(), human(), human()], [0, 1]).deltas).toEqual([80, 80, -100, -100]);
   });
-  it('a tie between a person and a computer: the person gets the whole gain (the computer takes nothing)', () => {
-    expect(settleCoins(100, [human(), human(), bot], [0, 2]).deltas).toEqual([80, -100, 0]);
+  it('a tie between a person and a computer: the gain is split in two, the computer share goes back to the house', () => {
+    expect(settleCoins(100, [human(), human(), bot], [0, 2])).toMatchObject({ deltas: [35, -100, 0], fee: 65 });
   });
   it('no winner or everybody winning moves nothing', () => {
     expect(settleCoins(100, [human(), human()], []).deltas).toEqual([0, 0]);
@@ -74,7 +74,7 @@ describe('a drop costs a flat 20 coins at every table level', () => {
   it('4 people: the person who dropped pays 20, the others pay the level, the winner gains 191 and the house gets 29', () => {
     expect(settleCoins(100, [human(), dropper(), human(), human()], [0]).deltas).toEqual([191, -20, -100, -100]);
   });
-  it('a drop against a computer winner moves nothing', () => expect(settleCoins(25, [dropper(100), bot], [1]).deltas).toEqual([0, 0]));
+  it('a drop against a computer winner costs the flat 20, paid to the house', () => expect(settleCoins(25, [dropper(100), bot], [1]).deltas).toEqual([-20, 0]));
   it('the amount is 20', () => expect(DROP_COINS).toBe(20));
 });
 describe('coinResultText', () => {

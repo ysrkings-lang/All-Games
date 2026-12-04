@@ -19,6 +19,7 @@ function OnlineTableSeated({match,seat,roomId,version,coins,leave,chat=[],userId
  async function exitTable(){setBusy(true);try{if(!matchOver(match)&&!me?.left){if(chip)await chipLeave({data:{id:roomId}});else await leaveFn({data:{id:roomId}});}leave();}catch(e){setMessage(e instanceof Error?e.message:'Unable to leave.');setConfirm(null);}finally{setBusy(false);}}
  async function send(a:GameAction){setBusy(true);setMessage('');setConfirm(null);try{const result=await action({data:{id:roomId,version,action:a}});query.setQueryData(roomOptions(roomId).queryKey,old=>old?{...old,match:result.match,coins:result.coins??old.coins,scoreboard:result.scoreboard,serverNow:result.serverNow,room:{...old.room,version:result.version,status:result.status}}:old);}catch(e){setMessage(e instanceof Error?e.message:'Unable to move.');void query.invalidateQueries({queryKey:['room',roomId]});}finally{setBusy(false);}}
   const shownCoins=visibleCoinResult(coinResult,RUMMY_COIN_STAKES);
+  const accountCache=useQueryClient();useEffect(()=>{if(shownCoins)void accountCache.invalidateQueries({queryKey:['account']});},[shownCoins?.balance,shownCoins?.delta]); // the wallet in the header shows the new balance without a refresh
   const continues=!matchOver(match)&&match.deals!==1;
   // Another seat declared: when the 30 s are nearly up my current grouping is submitted for me (the server also finishes the show at zero).
   // While I still have to show my cards, my latest grouping is sent to the server (500 ms after I stop changing it), so if time runs out the server uses it.

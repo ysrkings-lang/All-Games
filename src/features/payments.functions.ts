@@ -4,11 +4,9 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { requireDepositsEnabled } from '@/game/social-policy';
 import { MAX_PENDING_DEPOSITS } from './deposit';
-import { coinsForRupees, isValidRechargeRupees, rechargeLimitsText, rechargeQuote } from './recharge-policy';
+import { isValidRechargeRupees, rechargeLimitsText, rechargeQuote } from './recharge-policy';
 import { payPageUrl } from './gateway';
 
-/** Admin-only test amount for the online payment. */
-const GATEWAY_TEST_RUPEES = 1;
 const QR_MAX = 400_000; // data URL characters (~300 KB image)
 
 export const paymentSettings = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -42,16 +40,14 @@ export const submitPayment = createServerFn({ method: 'POST' }).middleware([requ
  * (2 per rupee) are worked out here. Coins are added later, only when the service's signed "paid" message arrives.
  */
 export const startGatewayPayment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ rupees: z.number().int().refine((n) => n === GATEWAY_TEST_RUPEES || isValidRechargeRupees(n), rechargeLimitsText()) }).parse(v))
+  .inputValidator((v: unknown) => z.object({ rupees: z.number().int().refine(isValidRechargeRupees, rechargeLimitsText()) }).parse(v))
   .handler(async ({ context, data }) => {
     enforceRateLimit('payment',context.userId,3,60_000);
     requireDepositsEnabled();
-    // The ₹1 test payment is for admins only; everyone else follows the normal minimum.
-    if (data.rupees === GATEWAY_TEST_RUPEES) await requireAdmin(context);
     const { gatewayConfig, createPaymentLink } = await import('./gateway.server');
     const config = gatewayConfig();
     if (!config) throw new Error('Online payment is not set up yet.');
-    const quote = data.rupees === GATEWAY_TEST_RUPEES ? { rupees: 1, paise: 100, coins: coinsForRupees(1) } : rechargeQuote(data.rupees);
+    const quote = rechargeQuote(data.rupees);
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const waiting = await supabaseAdmin.from('payment_requests').select('id', { count: 'exact', head: true }).eq('user_id', context.userId).eq('status', 'pending');
     if (waiting.error) throw new Error('Could not start the payment.');

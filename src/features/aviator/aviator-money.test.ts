@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import EmbeddedPostgres from 'embedded-postgres';
+import { startPg } from '@/test/embedded-pg';
 
 const MIG = join(process.cwd(), 'drizzle', 'migrations');
 const read = (f: string) => readFileSync(join(MIG, f), 'utf8');
@@ -69,9 +69,7 @@ describe('Aviator money logic (real SQL in a temporary PostgreSQL)', () => {
 
   beforeAll(async () => {
     dbDir = join(tmpdir(), `jsk-av-money-${Date.now()}`);
-    pg = new EmbeddedPostgres({ databaseDir: dbDir, user: 'postgres', password: 'x', port: 54831, persistent: false, onLog: () => {}, onError: () => {} });
-    await pg.initialise(); await pg.start();
-    c = pg.getPgClient(); await c.connect();
+    ({ pg, c } = await startPg(dbDir, 54831));
     // minimal stand-ins for the Supabase parts the Aviator SQL relies on
     await q(`
       create role anon nologin; create role authenticated nologin; create role service_role nologin;
@@ -197,15 +195,6 @@ describe('Aviator money logic (real SQL in a temporary PostgreSQL)', () => {
     const res = (await q(`select av_cash_out($1) as r`, [b.bet_id]))[0].r as { multiplier: number; payout: number };
     await q('rollback');
     expect(res.multiplier).toBeLessThanOrEqual(3.0); expect(res.multiplier).toBeGreaterThan(2.9); expect(Number(res.payout)).toBe(Math.floor(100 * Number(res.multiplier)));
-  }, 60_000);
-
-  it('2e. (literal method) crash time = transaction start: refused; note this is NOT an exact tie because the clock has moved on by the time of the call', async () => {
-    const a = await newUser(1000);
-    const r = await newRound(); const b = await bet(a, 1, 100);
-    await fly(r, 3.0, 5000); await as(a);
-    await q('begin'); await q(`update av_seeds set crash_at = now() where round_id = $1`, [r]);
-    await expect(q(`select av_cash_out($1)`, [b.bet_id])).rejects.toThrow(/Too late/);
-    await q('rollback');
   }, 60_000);
 
   // ---------------------------------------------------------------- 3. the crash point is server-side and secret

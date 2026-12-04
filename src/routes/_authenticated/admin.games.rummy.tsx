@@ -8,6 +8,7 @@ import { modeLabel, type Mode } from '@/game/match';
 import { Card, Notice, td, th, when } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AiConfigCard } from '@/components/admin/AiConfigCard';
 
 export const Route = createFileRoute('/_authenticated/admin/games/rummy')({ component: RummyAdmin });
 
@@ -26,6 +27,7 @@ function RummyAdmin() {
   return (
     <div className="space-y-5" data-testid="admin-rummy">
       <h1 className="text-xl font-bold">Rummy</h1>
+      <AiConfigCard />
       <Card title="Rules the game runs on (set in the code, read only here)">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Table levels (coins)</dt><dd className="font-semibold">{d.levels.join(' · ')}</dd></div>

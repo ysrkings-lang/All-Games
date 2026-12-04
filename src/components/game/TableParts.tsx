@@ -12,7 +12,9 @@ export function Seat({ name, active, seconds, dropped, count, bot, out, score, l
         {active && seconds !== undefined && <span className="absolute -bottom-[1cqh] -right-[1cqh] grid h-[4.4cqh] w-[4.4cqh] place-items-center rounded-full bg-destructive text-[2.2cqh] text-destructive-foreground">{seconds}</span>}
       </div>
       <div className="leading-tight">
-        <div className="text-[2.6cqh] font-bold">{name}{bot && <span className="ml-[0.6cqw] rounded border border-gold px-[0.5cqw] text-[1.7cqh] text-gold">AI</span>}</div>        <div className="text-[2cqh] text-muted-foreground">{score !== undefined && <><span className="font-bold text-gold" data-testid="seat-score">{score}</span> · </>}{out ? "Out" : dropped ? "Dropped" : count !== undefined ? `${count} cards` : active ? "Your turn" : "Waiting"}</div>
+        <div className="text-[2.6cqh] font-bold">{name}{bot && 
+        <span className="ml-[0.6cqw] align-middle text-[1.4cqh] font-semibold text-gold/70"></span>
+        }</div>        <div className="text-[2cqh] text-muted-foreground">{score !== undefined && <><span className="font-bold text-gold" data-testid="seat-score">{score}</span> · </>}{out ? "Out" : dropped ? "Dropped" : count !== undefined ? `${count} cards` : active ? "Your turn" : "Waiting"}</div>
       </div>
     </div>
   );

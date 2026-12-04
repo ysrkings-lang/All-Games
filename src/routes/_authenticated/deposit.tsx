@@ -46,8 +46,8 @@ function Deposit() {
   const coins = amount === null ? null : coinsForRupees(amount);
 
   // Online payment: the server creates a payment link; the player pays on the payment service's page. Coins arrive by themselves.
-  async function payOnline(testRupees?: number) {
-    const rupeesToPay = testRupees ?? amount;
+  async function payOnline() {
+    const rupeesToPay = amount;
     if (rupeesToPay === null) return;
     setMessage(null);
     setBusy(true);
@@ -104,12 +104,6 @@ function Deposit() {
         {!manualBad && manual !== '' && amount !== null && coins !== null && <p data-testid="manual-hint" className="mt-2 text-sm text-gold">You get {coins.toLocaleString()} coins.</p>}
       </div>
 
-      {account.isAdmin && pay.gatewayEnabled && (
-        <div className="mt-6 max-w-md rounded-lg border border-dashed border-border p-4 text-sm">
-          <p className="mb-2 text-muted-foreground">Admin only: test the online payment with a real ₹1 (you get 2 coins once it is confirmed).</p>
-          <Button type="button" variant="secondary" data-testid="pay-test" disabled={busy} onClick={() => payOnline(1)}>Test payment ₹1</Button>
-        </div>
-      )}
       {amount !== null && coins !== null && pay.gatewayEnabled && (
         <div data-testid="gateway-box" className="mt-8 max-w-md space-y-4 border-t border-border pt-6">
           <h2 className="font-bold">2. Pay {rupees(amount * 100)} for {coins.toLocaleString()} coins</h2>

@@ -1,4 +1,4 @@
-import {rummyDisconnectEvents} from '@/game/liveness';import {recordRummyEvents,rummyOfflineIds} from '@/features/presence/liveness.server';import {enforceRateLimit} from '@/server/rate-limit';import {createServerFn} from '@tanstack/react-start';import {coinOutcome} from '@/features/coin-outcome.server';import {requireSupabaseAuth} from '@/integrations/supabase/auth-middleware';import {z} from 'zod';import {RESULT_SECONDS,createMatch,matchOver,matchWinners,playerView,MODES,type Match,type Mode} from '@/game/match';import {scoreboard} from '@/game/scoreboard';import {advanceTimedTurn,applyAction} from '@/game/actions';import {matchmakingReady,validMatchCoins} from '@/game/coin-policy';import type {Json} from '@/integrations/supabase/types';
+import {rummyDisconnectEvents} from '@/game/liveness';import {recordRummyEvents,rummyOfflineIds} from '@/features/presence/liveness.server';import {enforceRateLimit} from '@/server/rate-limit';import {createServerFn} from '@tanstack/react-start';import {coinOutcome} from '@/features/coin-outcome.server';import {loadAiConfig} from '@/features/ai-config.server';import {aiRuntime,aiSeatsAllowed} from '@/game/ai-config';import {requireSupabaseAuth} from '@/integrations/supabase/auth-middleware';import {z} from 'zod';import {RESULT_SECONDS,createMatch,matchOver,matchWinners,playerView,MODES,type Match,type Mode} from '@/game/match';import {scoreboard} from '@/game/scoreboard';import {advanceTimedTurn,applyAction} from '@/game/actions';import {matchmakingReady,validMatchCoins} from '@/game/coin-policy';import type {Json} from '@/integrations/supabase/types';
 /** If this table belongs to a tournament, record its winner now (no-op otherwise). */
 async function tournamentFinished(roomId:string){const {tournamentOnMatchFinished}=await import('./tournaments.server');await tournamentOnMatchFinished(roomId);}
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -17,7 +17,7 @@ export const joinRoom=createServerFn({method:'POST'}).middleware([requireSupabas
 });
 export const roomData=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>roomInput.parse(v)).handler(async ({context,data})=>{
  const membership=await context.supabase.from('room_players').select('seat').eq('room_id',data.id).eq('user_id',context.userId).single();if(membership.error||!membership.data)throw new Error('You are not in this room.');
- const seat=membership.data.seat;const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+ const seat=membership.data.seat;const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const aiCfg=await loadAiConfig(supabaseAdmin as unknown as SupabaseClient);
  const limits=await context.supabase.from('player_session_limits').select('*').eq('user_id',context.userId).maybeSingle();
  const restriction=await context.supabase.from('player_restrictions').select('suspended').eq('user_id',context.userId).maybeSingle();
  if(restriction.data?.suspended)throw new Error('Your account is suspended. Contact the administrator.');
@@ -30,23 +30,25 @@ export const roomData=createServerFn({method:'POST'}).middleware([requireSupabas
  const chipRow=chipRes.error?null:(chipRes.data as SessionRow|null);
  if(chipRow&&!match&&room.status==='waiting'&&chipRow.status==='reserved'&&(players.length>=room.capacity||Date.now()-new Date(room.created_at).getTime()>=CHIP_WAIT_SECONDS*1000)){
  const plan=planStart(players.map(p=>p.display_name),room.capacity,true,seededRandom(room.id));
- match=createMatch(plan.names,room.mode as Mode,room.turn_seconds as 30|60,RESULT_SECONDS);match.table.players=match.table.players.map((p,i)=>({...p,bot:plan.bots[i]??false}));
+ match=createMatch(plan.names,room.mode as Mode,room.turn_seconds as 30|60,RESULT_SECONDS);match.table.players=match.table.players.map((p,i)=>({...p,bot:plan.bots[i]??false}));if(plan.bots.some(Boolean))match.table.ai=aiRuntime(aiCfg);
  const commit=await supabaseAdmin.rpc('commit_rummy_state',{rid:room.id,expected:room.version,payload:JSON.parse(JSON.stringify(match)) as Json,room_status:'playing'});if(commit.error)throw new Error(commit.error.message);continue;
  }
  let chip:ChipSessionData|null=null;
  if(chipRow){const entries=await (supabaseAdmin as unknown as SupabaseClient).from('virtual_reservations').select('amount').eq('room_id',room.id).neq('status','released');chip={...chipRow,quote:prizeQuote(((entries.data??[]) as {amount:number}[]).map(e=>e.amount)),startsAt:new Date(room.created_at).getTime()+CHIP_WAIT_SECONDS*1000};}
  const tournament=await (supabaseAdmin as unknown as SupabaseClient).from('tournament_matches').select('room_id,entries').eq('room_id',room.id).maybeSingle();
  if(!match&&room.status!=='finished'&&(room.kind==='online'||tournament.data&&!tournament.data.entries&&players.length===2)){
- if(tournament.data?players.length===2:matchmakingReady(players.length,room.capacity,Date.now()-new Date(room.created_at).getTime())){
- const aiNames=seatNames(room.capacity,players.map(p=>p.display_name),seededRandom(room.id));
- match=createMatch(Array.from({length:room.capacity},(_,i)=>players.find(p=>p.seat===i)?.display_name??aiNames[i]??`Computer ${i+1}`),room.mode as Mode,room.turn_seconds as 30|60,RESULT_SECONDS);match.table.players=match.table.players.map((p,i)=>({...p,bot:!players.some(r=>r.seat===i)}));
+ // Online table: waits for people (the admin sets how long), then the admin's limits decide how many computers may join. Tournament tables never get computers.
+ const tm=Boolean(tournament.data);const aiN=tm?0:aiSeatsAllowed(aiCfg,players.length,room.capacity);
+ if(tm?players.length===2:(players.length>=room.capacity||(Date.now()-new Date(room.created_at).getTime()>=aiCfg.waitSeconds*1000&&players.length+aiN>=2))){
+ const humanNames=players.map(p=>p.display_name);const aiNames=seatNames(aiN,humanNames,seededRandom(room.id));
+ match=createMatch([...humanNames,...aiNames],room.mode as Mode,room.turn_seconds as 30|60,RESULT_SECONDS);match.table.players=match.table.players.map((p,i)=>({...p,bot:i>=humanNames.length}));if(aiN>0)match.table.ai=aiRuntime(aiCfg);
  const commit=await supabaseAdmin.rpc('commit_rummy_state',{rid:room.id,expected:room.version,payload:JSON.parse(JSON.stringify(match)) as Json,room_status:'playing'});if(commit.error)throw new Error(commit.error.message);continue;
  }}
  if(match&&room.status!=='finished'){let advanced=advanceTimedTurn(match,Date.now());if(advanced!==match&&!match.table.players[match.table.turn]?.bot){const offline=await rummyOfflineIds(room.id);if(offline.size)advanced=advanceTimedTurn(match,Date.now(),{offline});}if(advanced!==match){const commit=await supabaseAdmin.rpc('commit_rummy_state',{rid:room.id,expected:room.version,payload:JSON.parse(JSON.stringify(advanced)) as Json,room_status:matchOver(advanced)?'finished':'playing'});if(commit.error)throw new Error(commit.error.message);if(commit.data){const ev=rummyDisconnectEvents(match,advanced);if(ev.length)await recordRummyEvents(room.id,ev);}if(commit.data&&matchOver(advanced)){await tournamentFinished(room.id);await coinOutcome(room.id,advanced,context.userId);}continue;}}
  const chat=await context.supabase.from('room_messages').select('id,display_name,body,created_at,user_id').eq('room_id',data.id).order('created_at',{ascending:false}).limit(30);
  await supabaseAdmin.from('player_session_history').update({last_seen_at:new Date().toISOString()}).eq('room_id',data.id).eq('user_id',context.userId).is('ended_at',null).lt('last_seen_at',new Date(Date.now()-30000).toISOString());
  const coins=match?await coinOutcome(room.id,match,context.userId):null;
- return {room,players,seat,coins,match:match?playerView(match,seat):null,scoreboard:match?scoreboard(match):[],serverNow:Date.now(),reminderMinutes:limits.data?.reminder_minutes??30,chat:(chat.data??[]).reverse(),chip};
+ return {room,players,seat,coins,match:match?playerView(match,seat):null,scoreboard:match?scoreboard(match):[],serverNow:Date.now(),reminderMinutes:limits.data?.reminder_minutes??30,chat:(chat.data??[]).reverse(),chip,waitSeconds:aiCfg.waitSeconds};
  }
  throw new Error('Room updated. Please retry.');
 });
@@ -54,7 +56,10 @@ export const startRoom=createServerFn({method:'POST'}).middleware([requireSupaba
  const r=await context.supabase.from('rooms').select('*').eq('id',data.id).single();if(r.error||!r.data||r.data.host_id!==context.userId)throw new Error('Only the host can start.');if(r.data.status!=='waiting')return true;
  const players=await context.supabase.from('room_players').select('*').eq('room_id',data.id).order('seat');if(players.error)throw new Error(players.error.message);
  // Only people who joined play, unless the host chose to fill the empty seats with computer players (they take the last seats).
- const plan=planStart((players.data??[]).map(p=>p.display_name),r.data.capacity,data.fillBots===true);
+ // Admin settings for the computers: read now and copied into the match, so later changes never reach a running game.
+ const {supabaseAdmin:aiAdmin}=await import('@/integrations/supabase/client.server');const aiCfg=await loadAiConfig(aiAdmin as unknown as SupabaseClient);const humanNames=(players.data??[]).map(p=>p.display_name);const aiAllowed=aiSeatsAllowed(aiCfg,humanNames.length,r.data.capacity);
+ if(data.fillBots===true&&humanNames.length+aiAllowed<2)throw new Error(!aiCfg.enabled?'Computer players are switched off right now. Wait for another player.':humanNames.length<aiCfg.minHumans?'More players are needed before computer players can join.':'Wait for another player.');
+ const plan=planStart(humanNames,r.data.capacity,data.fillBots===true,Math.random,aiAllowed);
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');{const chip=await (supabaseAdmin as unknown as SupabaseClient).from('virtual_sessions').select('room_id').eq('room_id',data.id).maybeSingle();if(chip.data)throw new Error('A chip table starts by itself.');}const match=createMatch(plan.names,r.data.mode as Mode,r.data.turn_seconds as 30|60,RESULT_SECONDS);match.table.players=match.table.players.map((p,i)=>({...p,bot:plan.bots[i]??false}));
  const commit=await supabaseAdmin.rpc('commit_rummy_state',{rid:data.id,expected:r.data.version,payload:JSON.parse(JSON.stringify(match)) as Json,room_status:'playing'});if(commit.error)throw new Error(commit.error.message);if(!commit.data)throw new Error('Room changed. Retry.');return true;
 });

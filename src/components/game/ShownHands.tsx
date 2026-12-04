@@ -24,7 +24,7 @@ export function ShownHands({ players, wildRank, winnerId, only }: { players: Pla
         return (
           <div key={p.id} data-testid="shown-hand" data-winner={winner ? 'true' : 'false'} className={cn('rounded-lg border px-[1.2cqw] py-[0.8cqh]', winner ? 'border-gold bg-gold/15' : 'border-border bg-background/40')}>
             <div className="flex flex-wrap items-center justify-between gap-x-[1.5cqw] text-[2.3cqh]">
-              <span className="font-bold">{p.name}{p.bot && <Badge variant="outline" className="ml-[0.6cqw] border-gold px-[0.5cqw] py-0 text-[1.4cqh] text-gold">AI</Badge>}{winner && <span className="ml-[0.8cqw] rounded bg-gold px-[0.6cqw] text-[1.7cqh] font-extrabold text-primary-foreground">WINNER</span>}</span>
+              <span className="font-bold">{p.name}{p.bot && <span className="ml-[0.6cqw] align-middle text-[1.2cqh] font-semibold text-gold/70"></span>}{winner && <span className="ml-[0.8cqw] rounded bg-gold px-[0.6cqw] text-[1.7cqh] font-extrabold text-primary-foreground">WINNER</span>}</span>
               <span data-testid="shown-points" className={cn('font-extrabold', winner ? 'text-success' : 'text-gold')}>{p.score ?? 0} pts</span>
             </div>
             {p.shown?.length ? (

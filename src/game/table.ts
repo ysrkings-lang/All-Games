@@ -18,6 +18,8 @@ export interface Table {
   turn: number; phase: "draw" | "discard" | "show" | "over"; winner?: string; lastActionId: number; message?: string;
   /** How many times the closed deck ran out and was rebuilt from the open pile (the screens show a short notice each time). */
   reshuffles?: number; dropPoints?: [number, number];
+  /** The computer settings this match started with (admin: Rummy computers). Absent = the built-in defaults. */
+  ai?: { level: "beginner" | "intermediate" | "advanced" | "mixed"; style: "conservative" | "balanced" | "aggressive" | "mixed"; thinkMin: number; thinkMax: number };
 }
 
 export function deal(names: string[]): Table {
@@ -181,5 +183,6 @@ export function botTurn(t0: Table): Table { return aiTurn(t0); }
 export function shouldBotDrop(hand: Card[], wild: number): boolean { return shouldDrop(hand, wild, { level: "intermediate", style: "balanced" }, false); }
 /** Human-like thinking time for a computer seat, varied per turn (2.5–8 s). */
 export function botThinkMs(t: Table): number {
-  return 2500 + ((t.lastActionId * 7919 + t.turn * 104729) % 5500);
+  const lo = t.ai?.thinkMin ?? 2500, hi = Math.max(lo, t.ai?.thinkMax ?? 8000);
+  return lo + ((t.lastActionId * 7919 + t.turn * 104729) % (hi - lo + 1));
 }

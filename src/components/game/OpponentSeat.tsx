@@ -25,7 +25,10 @@ export function OpponentSeat({ name, bot, active, dropped, out, count, score, se
         {active && seconds !== undefined && <span className="absolute -bottom-[0.6cqh] -right-[0.6cqh] grid h-[3.6cqh] min-w-[3.6cqh] place-items-center rounded-full bg-destructive px-[0.3cqw] text-[1.9cqh] leading-none text-destructive-foreground">{seconds}</span>}
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[2.15cqh] font-bold">{name}{bot && <span className="ml-[0.4cqw] rounded border border-gold px-[0.3cqw] align-middle text-[1.4cqh] text-gold">AI</span>}</span>
+        <span className="block truncate text-[2.15cqh] font-bold">{name}{bot && 
+        <span className="ml-[0.4cqw] align-middle text-[1.2cqh] font-semibold text-gold/70"></span>
+        }
+        </span>
         <span className="block truncate text-[1.65cqh] text-muted-foreground">
           {score !== undefined && score !== '' && <><span className="font-bold text-gold" data-testid="seat-score">{score}</span> · </>}
           {out ? 'Out' : dropped ? 'Dropped' : reconnecting ? <span data-testid="seat-reconnecting" className="font-bold text-gold">Reconnecting…</span> : count !== undefined ? `${count} cards` : ''}

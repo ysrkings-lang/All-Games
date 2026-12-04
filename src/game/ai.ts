@@ -8,7 +8,10 @@ export interface AiProfile { level: AiLevel; style: AiStyle }
 const LEVELS: AiLevel[] = ['beginner', 'intermediate', 'advanced'];
 const STYLES: AiStyle[] = ['balanced', 'conservative', 'aggressive'];
 /** Stable profile per seat, so each AI keeps one strategy for the whole match. */
-export const profileForSeat = (seat: number): AiProfile => ({ level: LEVELS[seat % 3]!, style: STYLES[Math.floor(seat / 2) % 3]! });
+export const profileForSeat = (seat: number, ai?: { level: AiLevel | 'mixed'; style: AiStyle | 'mixed' }): AiProfile => {
+  const mixed: AiProfile = { level: LEVELS[seat % 3]!, style: STYLES[Math.floor(seat / 2) % 3]! };
+  return { level: ai && ai.level !== 'mixed' ? ai.level : mixed.level, style: ai && ai.style !== 'mixed' ? ai.style : mixed.style };
+};
 export const aiLabel = (p: AiProfile) => `AI · ${p.level[0]!.toUpperCase()}${p.level.slice(1)}`;
 
 export interface HandAnalysis { groups: Card[][]; kinds: GroupKind[]; pure: number; sequences: number; sets: number; jokers: number; loose: Card[]; deadwood: number; nearPure: number }
@@ -62,7 +65,7 @@ export function shouldDrop(hand: Card[], wild: number, p: AiProfile, hasDrawn: b
   // Middle drop: only careful players, when still far from a pure sequence.
   return p.style === 'conservative' && p.level !== 'beginner' && a.nearPure === 0 && a.jokers === 0 && a.deadwood >= 70;
 }
-export function aiTurn(t0: Table, p: AiProfile = profileForSeat(t0.turn)): Table {
+export function aiTurn(t0: Table, p: AiProfile = profileForSeat(t0.turn, t0.ai)): Table {
   const me0 = t0.players[t0.turn];
   if (!me0?.bot || t0.phase === 'over' || t0.phase === 'show') return t0;
   let t = t0;

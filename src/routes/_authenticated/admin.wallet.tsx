@@ -7,6 +7,8 @@ import { adminReleaseLockedCoins, adminWalletSnapshot } from '@/features/games-a
 import { Card, Notice, num, td, th, when } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { RummySettlements } from '@/components/admin/RummySettlements';
+import { RummyDashboardCard } from '@/components/admin/RummyDashboardCard';
 
 export const Route = createFileRoute('/_authenticated/admin/wallet')({ component: WalletAdmin });
 
@@ -39,6 +41,8 @@ function WalletAdmin() {
         )}
         {house.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
       </Card>
+      <RummySettlements />
+      <RummyDashboardCard />
       <Card title="Find a player">
         <Input aria-label="Find a player" placeholder="Name, customer ID or player id (at least 2 characters)" value={term} onChange={(e) => setTerm(e.target.value.trim())} className="h-9 max-w-md" />
         <ul className="mt-2 space-y-1 text-sm">{(found.data ?? []).map((p: any) => <li key={p.id}><button type="button" data-testid="wallet-pick" onClick={() => { setPicked(p.id); setMsg(null); }} className="text-primary hover:underline">{p.name}</button> <span className="text-muted-foreground">{p.customerId ?? ''} · {num(p.coins)} coins</span></li>)}{found.data && !found.data.length && <li className="text-muted-foreground">No player found.</li>}</ul>
