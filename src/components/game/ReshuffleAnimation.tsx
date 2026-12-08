@@ -10,7 +10,7 @@ export function ReshuffleAnimation() {
           <div className="absolute right-[4cqw] top-0 animate-riffle-r"><CardBack /></div>
         </div>
       </div>
-      <p className="absolute left-1/2 top-[62cqh] -translate-x-1/2 rounded-lg bg-background/80 px-[2cqw] py-[1cqh] text-[2.6cqh] font-bold">Closed deck reshuffled</p>
+      <p className="absolute left-1/2 top-[62cqh] -translate-x-1/2 rounded-lg bg-background/80 px-[2cqw] py-[1cqh] text-[length:calc(2.6cqh*var(--tx,1))] font-bold">Closed deck reshuffled</p>
     </div>
   );
 }

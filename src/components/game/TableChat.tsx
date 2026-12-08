@@ -40,22 +40,22 @@ export function TableChat({ roomId, lines, me, onSend }: { roomId?: string; line
   }
   return (
     <>
-      <button type="button" aria-label="Open chat" onClick={() => setOpen((o) => !o)} className="absolute left-[14cqw] top-[2cqh] z-40 flex items-center gap-[0.6cqw] rounded-full bg-background/70 px-[1.6cqw] py-[1cqh] text-[2.4cqh] font-semibold">
-        <MessageCircle className="h-[3cqh] w-[3cqh] text-gold" />Chat{visible.length ? ` (${visible.length})` : ''}
+      <button type="button" aria-label="Open chat" onClick={() => setOpen((o) => !o)} className="absolute left-[max(17cqw,122px)] top-[1.5cqh] z-40 flex items-center gap-[0.7cqw] whitespace-nowrap rounded-full bg-background/70 px-[max(2.2cqw,12px)] py-[max(1.8cqh,7px)] text-[length:max(3.6cqh,18px)] font-semibold">
+        <MessageCircle className="h-[max(4.4cqh,19px)] w-[max(4.4cqh,19px)] text-gold" />Chat{visible.length ? ` (${visible.length})` : ''}
       </button>
       {open && (
         <div className="absolute left-[2cqw] top-[12cqh] z-50 flex h-[62cqh] w-[34cqw] flex-col rounded-xl border border-border bg-card/95 p-[1.4cqh] shadow-gold">
-          <div className="flex items-center justify-between text-[2.4cqh] font-bold"><span>Table chat</span><button aria-label="Close chat" onClick={() => setOpen(false)}><X className="h-[3cqh] w-[3cqh]" /></button></div>
-          <div className="mt-[1cqh] flex-1 space-y-[0.6cqh] overflow-y-auto text-[2.2cqh]">
+          <div className="flex items-center justify-between text-[length:calc(2.4cqh*var(--tx,1))] font-bold"><span>Table chat</span><button aria-label="Close chat" onClick={() => setOpen(false)}><X className="h-[3cqh] w-[3cqh]" /></button></div>
+          <div className="mt-[1cqh] flex-1 space-y-[0.6cqh] overflow-y-auto text-[length:calc(2.2cqh*var(--tx,1))]">
             {!visible.length && <p className="text-muted-foreground">Say hello to the table.</p>}
             {visible.map((l) => l.kind === 'system'
-              ? <p key={l.id} className="text-center text-[1.9cqh] italic text-muted-foreground">{l.body}</p>
-              : <p key={l.id} data-kind={l.kind ?? 'person'} className={cn(l.user_id === me && 'text-right')}><span className="font-bold text-gold">{l.user_id === me ? 'You' : l.display_name}{l.kind === 'ai' && <span data-testid="chat-ai-tag" className="ml-[0.4cqw] rounded border border-gold px-[0.4cqw] align-middle text-[1.5cqh] text-gold">AI</span>}: </span>{l.body}{roomId && !onSend && l.kind !== 'ai' && l.user_id !== me && <button type="button" aria-label="Report this message" className="ml-[0.6cqw] align-middle text-[1.8cqh] opacity-50 hover:opacity-100" onClick={() => { void flag({ data: { kind: 'table', id: l.id } }).then(() => setReported('Reported.')).catch(() => setReported('Could not report.')); }}>⚑</button>}</p>)}
-            {reported && <p role="status" className="text-center text-[1.8cqh] text-muted-foreground">{reported}</p>}
+              ? <p key={l.id} className="text-center text-[length:calc(1.9cqh*var(--tx,1))] italic text-muted-foreground">{l.body}</p>
+              : <p key={l.id} data-kind={l.kind ?? 'person'} className={cn(l.user_id === me && 'text-right')}><span className="font-bold text-gold">{l.user_id === me ? 'You' : l.display_name}{l.kind === 'ai' && <span data-testid="chat-ai-tag" className="ml-[0.4cqw] rounded border border-gold px-[0.4cqw] align-middle text-[length:calc(1.5cqh*var(--tx,1))] text-gold">AI</span>}: </span>{l.body}{roomId && !onSend && l.kind !== 'ai' && l.user_id !== me && <button type="button" aria-label="Report this message" className="ml-[0.6cqw] align-middle text-[length:calc(1.8cqh*var(--tx,1))] opacity-50 hover:opacity-100" onClick={() => { void flag({ data: { kind: 'table', id: l.id } }).then(() => setReported('Reported.')).catch(() => setReported('Could not report.')); }}>⚑</button>}</p>)}
+            {reported && <p role="status" className="text-center text-[length:calc(1.8cqh*var(--tx,1))] text-muted-foreground">{reported}</p>}
           </div>
-          <div className="mt-[1cqh] flex flex-wrap gap-[0.5cqw]">{QUICK.map((q) => <button key={q} disabled={busy} onClick={() => post(q)} className="rounded-full bg-secondary px-[1cqw] py-[0.4cqh] text-[1.9cqh]">{q}</button>)}</div>
+          <div className="mt-[1cqh] flex flex-wrap gap-[0.5cqw]">{QUICK.map((q) => <button key={q} disabled={busy} onClick={() => post(q)} className="rounded-full bg-secondary px-[1cqw] py-[0.4cqh] text-[length:calc(1.9cqh*var(--tx,1))]">{q}</button>)}</div>
           <form className="mt-[1cqh] flex gap-[0.6cqw]" onSubmit={(e) => { e.preventDefault(); void post(text); }}>
-            <input aria-label="Chat message" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border bg-background px-[1cqw] py-[0.8cqh] text-[2.2cqh]" placeholder="Type a message" />
+            <input aria-label="Chat message" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border bg-background px-[1cqw] py-[0.8cqh] text-[length:calc(2.2cqh*var(--tx,1))]" placeholder="Type a message" />
             <button aria-label="Send message" disabled={busy || !text.trim()} className="rounded-md bg-gold px-[1.2cqw] text-primary-foreground"><Send className="h-[2.8cqh] w-[2.8cqh]" /></button>
           </form>
         </div>

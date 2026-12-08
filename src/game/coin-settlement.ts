@@ -37,6 +37,11 @@ export function coinResultText(delta: number): string {
   return delta > 0 ? `+${delta.toLocaleString('en-IN')} coins` : delta < 0 ? `−${Math.abs(delta).toLocaleString('en-IN')} coins` : '0 coins';
 }
 /** The +N / -N result is shown only when stakes are on, and only if coins really moved. */
-export function visibleCoinResult(result: { delta: number; balance: number } | null | undefined, stakesOn: boolean): { delta: number; balance: number } | null {
+/** The result screen's "Won Amount" for every PERSON: what the database settled for the person in that seat (keyed by the table's player id). Computers are left out. Nothing is worked out. */
+export function amountsByPlayer(players: { id: string; bot: boolean }[], seats: { seat: number; user_id: string }[], deltas: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(seats.flatMap((r) => { const p = players[r.seat]; return p && !p.bot ? [[p.id, Number(deltas[r.user_id] ?? 0)] as [string, number]] : []; }));
+}
+export type CoinResult = { delta: number; balance: number; /** What the server's settlement record says for every PERSON at the table (by player id). Computers are not in it. */ amounts?: Record<string, number> };
+export function visibleCoinResult(result: CoinResult | null | undefined, stakesOn: boolean): CoinResult | null {
   return stakesOn && result && result.delta !== 0 ? result : null;
 }

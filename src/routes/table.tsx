@@ -20,6 +20,8 @@ import { useCardFlights } from "@/components/game/CardFlights";
 import { TableChat, mergeChat, type ChatLine } from "@/components/game/TableChat";
 import { useComputerChat } from "@/features/useComputerChat";
 import { ShownHands } from "@/components/game/ShownHands";
+import { displayOrder } from "@/game/deal-plan";
+import { DealResult } from "@/components/game/DealResult";
 import { seatPositions, CENTER_SCALE } from "@/game/seat-layout";
 import { rigAiDeclare, rigLowDeck } from "@/game/test-scenarios";
 import {DealAnimation} from "@/components/game/DealAnimation";
@@ -180,7 +182,9 @@ function TablePage() {
 
   useGameSounds(table, 0, seconds);
   const top = table.discard[table.discard.length - 1];
-  const opponents = table.players.slice(1);
+  // Opponents clockwise from me, in the toss order (older saved matches: seat order).
+  const seatOrder = displayOrder(table.order, table.players.length);
+  const opponents = Array.from({ length: seatOrder.length - 1 }, (_, k) => table.players[seatOrder[(seatOrder.indexOf(0) + 1 + k) % seatOrder.length]!]!);
   const scoreRows = scoreboard(match);
   const scoreAt = (seat: number) => { const r = scoreRows[seat]; return r ? scoreText(r) : undefined; };
 
@@ -188,11 +192,11 @@ function TablePage() {
     <div ref={flights.rootRef} className={cn("game-root bg-felt table-rail overflow-hidden text-foreground touch-none", portrait ? "rotate-landscape" : "fixed inset-0")}>
       <TableWatermark />
       {/* top bar */}
-      <div data-testid="table-header" className="absolute left-0 right-0 top-0 flex items-center justify-between px-[2cqw] pt-[1.5cqh]">
-        <button onClick={() => setConfirm("exit")} className="rounded-full bg-background/60 px-[1.6cqw] py-[1cqh] text-[2.4cqh] font-semibold">← Lobby</button>
-        <TableStatus className="absolute left-[2cqw] top-[11.5cqh]" />
+      <div data-testid="table-header" className="absolute left-0 right-0 top-0 flex items-center items-start justify-between px-[2cqw] pt-[1.5cqh]">
+        <button onClick={() => setConfirm("exit")} className="whitespace-nowrap rounded-full bg-background/60 px-[max(2.2cqw,12px)] py-[max(1.8cqh,7px)] text-[length:max(3.6cqh,18px)] font-semibold">← Lobby</button>
+        <TableStatus className="absolute left-[2cqw] top-[13cqh]" />
         <img src={logo} alt="JSK Rummy" className="h-[11cqh] w-auto" />
-        <div className="flex items-center gap-[1cqw]"><ScoresButton lines={table.players.map((pl,i)=>({name:pl.name,bot:pl.bot,score:scoreAt(i)??"",me:i===0,active:table.turn===i&&table.phase!=="over"}))} /><SoundToggle /><div className="rounded-full bg-background/60 px-[1.6cqw] py-[1cqh] text-[2.4cqh]">{isPool(mode) ? `${modeLabel(mode)} · Deal ${round} · ${totals[ME]}/${mode}` : mode === 1 ? "Points Rummy · Practice" : `Deal ${round} / ${mode} · Practice`}</div></div>
+        <div className="flex items-start gap-[1cqw]"><ScoresButton lines={table.players.map((pl,i)=>({name:pl.name,bot:pl.bot,score:scoreAt(i)??"",me:i===0,active:table.turn===i&&table.phase!=="over"}))} /><SoundToggle /><div className="whitespace-nowrap rounded-full bg-background/60 px-[max(1.8cqw,10px)] py-[max(1.8cqh,7px)] text-[length:max(min(3.4cqh,1.9cqw),12px)] font-semibold">{isPool(mode) ? `${modeLabel(mode)} · Deal ${round} · ${totals[ME]}/${mode}` : mode === 1 ? "Points Rummy · Practice" : `Deal ${round} / ${mode} · Practice`}</div></div>
       </div>
 
       {/* opponents: seated around the table edge (see src/game/seat-layout.ts) */}
@@ -208,22 +212,22 @@ function TablePage() {
           <div className="relative">
             <PlayingCard card={table.wild} small />
           </div>
-          <span className="text-[2cqh] font-bold text-gold">WILD JOKER</span>
+          <span className="text-[length:calc(2cqh*var(--tx,1))] font-bold text-gold">WILD JOKER</span>
         </div>
         <button disabled={!myTurn || table.phase !== "draw"} onClick={() => doDraw("deck")} className={cn("flex flex-col items-center gap-[0.6cqh] rounded-lg", myTurn && table.phase === "draw" && "animate-turn")}>
           <div data-flight="closed-deck" className="relative"><CardBack style={{ position: "absolute", left: 3, top: -3 }} /><CardBack /></div>
-          <span className="text-[2cqh] font-bold">CLOSED DECK</span>
+          <span className="text-[length:calc(2cqh*var(--tx,1))] font-bold">CLOSED DECK</span>
         </button>
         <button disabled={!myTurn || table.phase !== "draw" || !top} onClick={() => doDraw("discard")} className={cn("flex flex-col items-center gap-[0.6cqh] rounded-lg", myTurn && table.phase === "draw" && "animate-turn")}>
           <div data-flight="open-deck" data-top-id={top?.id} style={{ width: "var(--cw)", height: "var(--ch)" }}>{top ? <PlayingCard key={top.id} card={top} wild={top.rank === table.wildRank} /> : <div style={{ width: "var(--cw)", height: "var(--ch)" }} className="rounded-lg border-2 border-dashed border-foreground/30" />}</div>
-          <span className="text-[2cqh] font-bold">OPEN DECK</span>
+          <span className="text-[length:calc(2cqh*var(--tx,1))] font-bold">OPEN DECK</span>
         </button>
       </div>
 
       {/* my seat + status: bottom centre, in the free space between Sort/Group and Drop/Declare */}
       <div data-testid="my-hud" className="absolute bottom-[2cqh] left-1/2 flex h-[9cqh] w-[42cqw] -translate-x-1/2 items-center justify-center gap-[1.5cqw]">
         <Seat name="You" active={myTurn} seconds={myTurn ? seconds : undefined} dropped={me.dropped} score={scoreAt(0)} />
-        <p data-testid="turn-status" className={cn("min-w-0 text-[2.3cqh] font-semibold leading-tight", myTurn && table.phase !== "over" && table.phase !== "show" && (seconds <= (speed === 60 ? 15 : 10) ? "rounded-full bg-destructive px-[1.4cqw] py-[0.6cqh] text-destructive-foreground" : "rounded-full bg-success px-[1.4cqw] py-[0.6cqh] text-success-foreground"))}>
+        <p data-testid="turn-status" className={cn("min-w-0 text-[length:calc(2.3cqh*var(--tx,1))] font-semibold leading-tight", myTurn && table.phase !== "over" && table.phase !== "show" && (seconds <= (speed === 60 ? 15 : 10) ? "rounded-full bg-destructive px-[1.4cqw] py-[0.6cqh] text-destructive-foreground" : "rounded-full bg-success px-[1.4cqw] py-[0.6cqh] text-success-foreground"))}>
           {table.phase === "over" ? "Game over" : table.phase === "show" ? (mustShow ? "Submit your cards" : "Waiting for the others…") : myTurn ? `YOUR TURN · ${table.phase === "draw" ? "pick a card" : "select a card to discard"} · ${seconds}s` : `${table.players[table.turn]!.name} is playing…`}
         </p>
       </div>
@@ -250,23 +254,23 @@ function TablePage() {
 
       {table.phase === "show" && (
         <div data-testid="show-panel" className="absolute inset-x-[6cqw] top-[13cqh] z-30 rounded-xl border border-gold bg-card/95 p-[1.5cqh] text-center shadow-gold">
-          <p className="text-[2.7cqh] font-bold text-gold">{table.players.find((p) => p.id === table.winner)?.name} declared!</p>
-          <p data-testid="show-text" className="mb-[0.6cqh] text-[2.2cqh]">{mustShow ? `Arrange your cards into sequences and sets to lower your points · ${seconds}s` : "Waiting for the others to show their cards…"}</p>
-          {mustShow && <p className="mb-[1cqh] text-[2.4cqh] font-bold">Your points now: <span data-testid="live-points">{handPoints(cardGroups, table.wildRank)}</span></p>}
+          <p className="text-[length:calc(2.7cqh*var(--tx,1))] font-bold text-gold">{table.players.find((p) => p.id === table.winner)?.name} declared!</p>
+          <p data-testid="show-text" className="mb-[0.6cqh] text-[length:calc(2.2cqh*var(--tx,1))]">{mustShow ? `Arrange your cards into sequences and sets to lower your points · ${seconds}s` : "Waiting for the others to show their cards…"}</p>
+          {mustShow && <p className="mb-[1cqh] text-[length:calc(2.4cqh*var(--tx,1))] font-bold">Your points now: <span data-testid="live-points">{handPoints(cardGroups, table.wildRank)}</span></p>}
           <ShownHands players={table.players} wildRank={table.wildRank} winnerId={table.winner} only={table.winner} />
           {mustShow && <div className="mt-[1cqh]"><CtlButton tone="success" onClick={doShow}>Submit cards</CtlButton></div>}
         </div>
       )}
 
       {reshuffling && <ReshuffleAnimation />}
-      {toast && <div className="absolute left-1/2 top-[28cqh] -translate-x-1/2 rounded-lg bg-background/90 px-[2cqw] py-[1.2cqh] text-[2.6cqh] font-semibold shadow-gold animate-in fade-in">{toast}</div>}
+      {toast && <div className="absolute left-1/2 top-[28cqh] -translate-x-1/2 rounded-lg bg-background/90 px-[2cqw] py-[1.2cqh] text-[length:calc(2.6cqh*var(--tx,1))] font-semibold shadow-gold animate-in fade-in">{toast}</div>}
 
       {confirm && (
         <Modal>
-          <h2 className="font-display text-[4cqh] font-extrabold text-gold">
+          <h2 className="font-display text-[length:calc(4cqh*var(--tx,1))] font-extrabold text-gold">
             {confirm === "drop" ? "Drop this game?" : confirm === "declare" ? "Declare your hand?" : "Leave the table?"}
           </h2>
-          <p className="mt-[1cqh] text-[2.6cqh] text-muted-foreground">
+          <p className="mt-[1cqh] text-[length:calc(2.6cqh*var(--tx,1))] text-muted-foreground">
             {confirm === "drop" ? `You will lose ${table.dropPoints ? table.dropPoints[me.drawn ? 1 : 0] : me.drawn ? 40 : 20} points.` : confirm === "declare" ? "The selected card goes to Finish Slot and your groups are checked." : me.dropped || table.phase === "over" ? "Return to the lobby." : "Leaving counts as a drop."}
           </p>
           <div className="mt-[3cqh] flex justify-center gap-[1.5cqw]">
@@ -279,17 +283,8 @@ function TablePage() {
       )}
 
       {table.phase === "over" && (
-        <Modal wide>
-          <h2 className="font-display text-[5cqh] font-extrabold text-gold">
-            {matchOver(match) && mode !== 1 ? (matchWinners(match).includes(ME) ? "You Won the Match!" : `${matchWinners(match).map((id) => table.players.find((p) => p.id === id)?.name).join(", ")} Won the Match`) : table.winner === ME ? "You Won!" : `${table.players.find((p) => p.id === table.winner)?.name} Won`}
-          </h2>
-          <div className="mt-[1.5cqh]"><ShownHands players={table.players} wildRank={table.wildRank} winnerId={table.winner} /></div>
-          {mode > 1 && <p className="mt-[1cqh] text-[2.2cqh] text-muted-foreground">{isPool(mode) ? "Pool score" : "Match chips"}: {table.players.map((p) => `${p.name} ${totals[p.id]}${p.eliminated ? " (out)" : ""}`).join(" · ")}</p>}
-          <div className="mt-[3cqh] flex justify-center gap-[1.5cqw]">
-            <CtlButton tone="neutral" onClick={leave}>Lobby</CtlButton>
-            {matchOver(match)?<><p role="status" className="text-[2.5cqh] text-gold">Returning to lobby in {resultLeft}</p><CtlButton tone="success" onClick={restart}>Play Again</CtlButton></>:<p role="status" className="text-[2.5cqh] text-gold">{resultLeft > 0 ? `Next game starting in ${resultLeft}` : "Preparing next game…"}</p>}
-          </div>
-        </Modal>
+        <DealResult gameId={`${match.startedAt ?? 0}-${round}`} players={table.players} wildRank={table.wildRank} winnerId={table.winner} secondsLeft={resultLeft} continues={!matchOver(match)} onLeave={leave} onContinue={restart}
+          note={mode > 1 ? `${isPool(mode) ? "Pool score" : "Match chips"}: ${table.players.map((p) => `${p.name} ${totals[p.id]}${p.eliminated ? " (out)" : ""}`).join(" · ")}` : undefined} />
       )}
       <TableChat lines={mergeChat(computerChat, myChat)} me="you" onSend={(body) => setMyChat((c) => [...c.slice(-39), { id: `me-${Date.now()}`, display_name: "You", user_id: "you", body, at: Date.now() }])} />
       <DealAnimation table={table} mySeat={0} dealKey={`${match.startedAt}-${round}`} />

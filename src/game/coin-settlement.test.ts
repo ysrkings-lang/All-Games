@@ -94,3 +94,20 @@ describe('RUMMY_COIN_STAKES switch', () => {
     expect(visibleCoinResult(null, true)).toBeNull();
   });
 });
+
+import { amountsByPlayer } from './coin-settlement';
+describe('result screen: Won Amount for every person (from the settlement record)', () => {
+  const players = [{ id: 'p0', bot: false }, { id: 'p1', bot: false }, { id: 'p2', bot: true }, { id: 'p3', bot: false }];
+  const seats = [{ seat: 0, user_id: 'uA' }, { seat: 1, user_id: 'uB' }, { seat: 3, user_id: 'uC' }];
+  it('maps each person to the amount the database settled for them, by table player id', () => {
+    expect(amountsByPlayer(players, seats, { uA: -20, uB: 36, uC: -20 })).toEqual({ p0: -20, p1: 36, p3: -20 });
+  });
+  it('leaves computers out and shows 0 for a person with no entry', () => {
+    const a = amountsByPlayer(players, [...seats, { seat: 2, user_id: 'uBot' }], { uB: 36 });
+    expect(a).toEqual({ p0: 0, p1: 36, p3: 0 });
+    expect('p2' in a).toBe(false);
+  });
+  it('never works anything out: the numbers are exactly the settled ones', () => {
+    expect(amountsByPlayer(players, seats, { uA: -7, uB: 13, uC: -6 })).toEqual({ p0: -7, p1: 13, p3: -6 });
+  });
+});

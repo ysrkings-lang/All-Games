@@ -12,10 +12,10 @@ export function TableStatus({ className }: { className?: string }) {
   const tone = pingTone(ping);
   const Net = tone === 'bad' ? WifiOff : Wifi;
   return (
-    <div data-testid="table-status" className={cn('flex items-center gap-[1cqw] rounded-full bg-background/60 px-[1.4cqw] py-[1cqh] text-[2cqh] font-semibold tabular-nums', className)}>
-      <Clock className="h-[2.6cqh] w-[2.6cqh]" aria-hidden />
+    <div data-testid="table-status" className={cn('flex items-center gap-[1.2cqw] rounded-full bg-background/60 px-[max(1.8cqw,9px)] py-[max(1.4cqh,6px)] text-[length:max(3.6cqh,17px)] font-semibold tabular-nums', className)}>
+      <Clock className="h-[max(4.4cqh,18px)] w-[max(4.4cqh,18px)]" aria-hidden />
       <span data-testid="table-clock">{now ? clockText(now) : '--:--'}</span>
-      <Net aria-hidden className={cn('h-[2.6cqh] w-[2.6cqh]', tone === 'good' && 'text-success', tone === 'slow' && 'text-gold', tone === 'bad' && 'text-destructive', tone === 'none' && 'text-muted-foreground')} />
+      <Net aria-hidden className={cn('h-[max(4.4cqh,18px)] w-[max(4.4cqh,18px)]', tone === 'good' && 'text-success', tone === 'slow' && 'text-gold', tone === 'bad' && 'text-destructive', tone === 'none' && 'text-muted-foreground')} />
       <span data-testid="table-ping" data-tone={tone}>{ping === null ? '--' : `${ping}ms`}</span>
     </div>
   );

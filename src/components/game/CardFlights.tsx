@@ -136,6 +136,16 @@ export function useCardFlights({ table, mySeat, dealKey, enabled }: { table: Tab
       };
       const around = (c: Box, w: number, h: number): Box => ({ x: c.x + c.w / 2 - w / 2, y: c.y + c.h / 2 - h / 2, w, h });
 
+      // Gold glow on the deck the card is taken from (the closed deck or the open deck), for anyone's pick.
+      if (move.kind === 'pick') {
+        const deck = move.from === 'deck' ? closed : open;
+        if (deck instanceof HTMLElement) deck.animate([
+          { filter: 'drop-shadow(0 0 0 rgb(245 190 50 / 0))', offset: 0 },
+          { filter: 'drop-shadow(0 0 1.6cqh rgb(245 190 50)) drop-shadow(0 0 3cqh rgb(245 190 50 / 0.8))', offset: 0.3 },
+          { filter: 'drop-shadow(0 0 0 rgb(245 190 50 / 0))', offset: 1 },
+        ], { duration: 700, easing: 'ease-out' });
+      }
+
       if (move.kind === 'pick' && move.seat === mySeat) {
         const from = move.from === 'deck' ? closedBox : openBox;
         const find = (tries: number) => {

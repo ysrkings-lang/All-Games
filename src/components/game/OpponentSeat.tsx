@@ -22,14 +22,14 @@ export function OpponentSeat({ name, bot, active, dropped, out, count, score, se
     >
       <span className="relative block h-[7.4cqh] w-[7.4cqh] shrink-0">
         <span className="absolute inset-0 overflow-hidden rounded-full border-2 border-gold bg-gold"><Avatar name={name} pic={pic} /></span>
-        {active && seconds !== undefined && <span className="absolute -bottom-[0.6cqh] -right-[0.6cqh] grid h-[3.6cqh] min-w-[3.6cqh] place-items-center rounded-full bg-destructive px-[0.3cqw] text-[1.9cqh] leading-none text-destructive-foreground">{seconds}</span>}
+        {active && seconds !== undefined && <span className="absolute -bottom-[0.6cqh] -right-[0.6cqh] grid h-[3.6cqh] min-w-[3.6cqh] place-items-center rounded-full bg-destructive px-[0.3cqw] text-[length:calc(1.9cqh*var(--tx,1))] leading-none text-destructive-foreground">{seconds}</span>}
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[2.15cqh] font-bold">{name}{bot && 
-        <span className="ml-[0.4cqw] align-middle text-[1.2cqh] font-semibold text-gold/70"></span>
+        <span className="block truncate text-[length:calc(2.15cqh*var(--tx,1))] font-bold">{name}{bot && 
+        <span className="ml-[0.4cqw] align-middle text-[length:calc(1.2cqh*var(--tx,1))] font-semibold text-gold/70"></span>
         }
         </span>
-        <span className="block truncate text-[1.65cqh] text-muted-foreground">
+        <span className="block truncate text-[length:calc(1.65cqh*var(--tx,1))] text-muted-foreground">
           {score !== undefined && score !== '' && <><span className="font-bold text-gold" data-testid="seat-score">{score}</span> · </>}
           {out ? 'Out' : dropped ? 'Dropped' : reconnecting ? <span data-testid="seat-reconnecting" className="font-bold text-gold">Reconnecting…</span> : count !== undefined ? `${count} cards` : ''}
         </span>

@@ -17,6 +17,6 @@ export function avatarUrl(name: string) {
 /** The picture the player chose (pic = "a1".."a12") fills the round frame; without one, the illustrated picture for the name. */
 export function Avatar({ name, className, pic }: { name: string; className?: string; pic?: string | null | undefined }) {
   const face = faceOf(pic);
-  if (face) return <span data-testid="chosen-avatar" data-pic={pic} className="grid h-full w-full place-items-center rounded-full text-[4.4cqh] leading-none" style={{ background: face[1] }}>{face[0]}</span>;
+  if (face) return <span data-testid="chosen-avatar" data-pic={pic} className="grid h-full w-full place-items-center rounded-full text-[length:calc(4.4cqh*var(--tx,1))] leading-none" style={{ background: face[1] }}>{face[0]}</span>;
   return <img src={avatarUrl(name)} alt="" loading="lazy" className={className ?? 'h-full w-full rounded-full object-cover'} />;
 }

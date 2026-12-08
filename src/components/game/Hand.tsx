@@ -94,7 +94,7 @@ export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onT
                   );
                 })}
               </div>
-              <div data-testid="group-label" data-kind={kind} className={cn("mt-[0.8cqh] flex min-h-[4cqh] items-stretch self-stretch overflow-hidden rounded-[0.7cqh] text-[1.8cqh] font-bold shadow-card",
+              <div data-testid="group-label" data-kind={kind} className={cn("mt-[0.8cqh] flex min-h-[4cqh] items-stretch self-stretch overflow-hidden rounded-[0.7cqh] text-[length:calc(1.8cqh*var(--tx,1))] font-bold shadow-card",
                 kind === "invalid" ? "bg-destructive text-destructive-foreground" : "bg-success text-success-foreground")}>
                 {onMoveGroup ? <button type="button" data-testid="group-left" aria-label={`Move group ${gi + 1} left`} disabled={locked || gi === 0} onClick={() => onMoveGroup(gi, -1)} className={`grid w-[2.8cqw] shrink-0 place-items-center disabled:opacity-25 ${gi === 0 ? 'invisible' : ''}`}><ChevronLeft className="h-[2.4cqh] w-[2.4cqh]" aria-hidden /></button> : <span className="w-[0.8cqw] shrink-0" />}
                 <span data-testid="group-name" className="flex-1 self-center truncate text-center">{groupLabel(kind, handPoints([g], wildRank))}</span>
@@ -104,7 +104,7 @@ export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onT
           );
         })}
         <div data-newgroup={groups.length}
-          className={cn("grid place-items-center self-stretch rounded-lg border-2 border-dashed text-[2cqh] font-semibold transition-opacity",
+          className={cn("grid place-items-center self-stretch rounded-lg border-2 border-dashed text-[length:calc(2cqh*var(--tx,1))] font-semibold transition-opacity",
             drag?.active ? "border-gold text-gold opacity-100" : "border-transparent opacity-0")}
           style={{ width: "calc(var(--cw) * 0.9)" }}>
           New

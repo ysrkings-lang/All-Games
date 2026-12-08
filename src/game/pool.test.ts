@@ -12,12 +12,12 @@ describe('pool rummy', () => {
     const m = createMatch(['A', 'B', 'C', 'D'], 101);
     const t = drop(m.table, m.table.players[m.table.turn]!.id);
     expect(t.players.find(p => p.dropped)?.score).toBe(20);
-    const m2 = createMatch(['A', 'B'], 101); const id = m2.table.players[0]!.id;
+    const m2 = createMatch(['A', 'B'], 101); m2.table.turn = 0; const id = m2.table.players[0]!.id;
     m2.table.players[0]!.drawn = true;
     expect(drop(m2.table, id).players[0]!.score).toBe(40);
   });
   it('Pool 201 first drop costs 25 and middle drop 50', () => {
-    const m = createMatch(['A', 'B'], 201); const id = m.table.players[0]!.id;
+    const m = createMatch(['A', 'B'], 201); m.table.turn = 0; const id = m.table.players[0]!.id;
     expect(drop(m.table, id).players[0]!.score).toBe(25);
     m.table.players[0]!.drawn = true;
     expect(drop(m.table, id).players[0]!.score).toBe(50);

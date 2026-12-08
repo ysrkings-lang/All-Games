@@ -5,7 +5,7 @@ import type { Player } from '@/game/table';
 import { cn } from '@/lib/utils';
 
 // Small cards: the table's card size (see .game-root in styles.css) scaled down, so a whole hand fits in one row.
-const TINY = { ['--cw' as string]: 'calc(min(6.4cqw, 15cqh) * 0.42)', ['--ch' as string]: 'calc(min(6.4cqw, 15cqh) * 0.42 * 1.4)' } as React.CSSProperties;
+const TINY = { ['--cw' as string]: 'max(min(calc(min(6.4cqw, 15cqh) * 1.1), 11.5cqh), 34px)', ['--ch' as string]: 'calc(var(--cw) * 1.4)' } as React.CSSProperties;
 
 /** Why a player has no cards to show. */
 const noShowText = (p: Player) => (p.wrongShow ? 'Wrong declaration' : p.left ? 'Left the table' : p.eliminated ? 'Out' : p.dropped ? 'Dropped' : 'Cards not shown');
@@ -23,9 +23,9 @@ export function ShownHands({ players, wildRank, winnerId, only }: { players: Pla
         const winner = p.id === winnerId;
         return (
           <div key={p.id} data-testid="shown-hand" data-winner={winner ? 'true' : 'false'} className={cn('rounded-lg border px-[1.2cqw] py-[0.8cqh]', winner ? 'border-gold bg-gold/15' : 'border-border bg-background/40')}>
-            <div className="flex flex-wrap items-center justify-between gap-x-[1.5cqw] text-[2.3cqh]">
-              <span className="font-bold">{p.name}{p.bot && <span className="ml-[0.6cqw] align-middle text-[1.2cqh] font-semibold text-gold/70"></span>}{winner && <span className="ml-[0.8cqw] rounded bg-gold px-[0.6cqw] text-[1.7cqh] font-extrabold text-primary-foreground">WINNER</span>}</span>
-              <span data-testid="shown-points" className={cn('font-extrabold', winner ? 'text-success' : 'text-gold')}>{p.score ?? 0} pts</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-[1.5cqw] text-[length:max(3.2cqh,16px)]">
+              <span className="font-bold">{p.name}{p.bot && <span className="ml-[0.6cqw] align-middle text-[length:calc(1.2cqh*var(--tx,1))] font-semibold text-gold/70"></span>}{winner && <span className="ml-[0.8cqw] rounded bg-gold px-[0.6cqw] text-[length:max(2.2cqh,12px)] font-extrabold text-primary-foreground">WINNER</span>}</span>
+              <span data-testid="shown-points" className={cn('text-[length:max(4.4cqh,20px)] font-black', winner ? 'text-success' : 'text-gold')}>{p.score ?? 0} pts</span>
             </div>
             {p.shown?.length ? (
               <div className="mt-[0.6cqh] flex flex-wrap items-end gap-x-[1.2cqw] gap-y-[0.6cqh]">
@@ -36,12 +36,12 @@ export function ShownHands({ players, wildRank, winnerId, only }: { players: Pla
                       <div className="flex" style={TINY}>
                         {g.map((c, i) => <PlayingCard key={c.id} card={c} wild={c.rank === wildRank} style={{ marginLeft: i ? 'calc(var(--cw) * -0.5)' : 0 }} />)}
                       </div>
-                      <span className={cn('mt-[0.3cqh] text-[1.6cqh] font-semibold', kind === 'invalid' ? 'text-destructive' : kind === 'pure' ? 'text-success' : 'text-muted-foreground')}>{GROUP_LABEL[kind]}</span>
+                      <span className={cn('mt-[0.3cqh] text-[length:max(2.6cqh,12px)] font-semibold', kind === 'invalid' ? 'text-destructive' : kind === 'pure' ? 'text-success' : 'text-muted-foreground')}>{GROUP_LABEL[kind]}</span>
                     </div>
                   );
                 })}
               </div>
-            ) : <p className="mt-[0.4cqh] text-[1.9cqh] text-muted-foreground">{noShowText(p)}</p>}
+            ) : <p className="mt-[0.4cqh] text-[length:max(2.1cqh,12px)] text-muted-foreground">{noShowText(p)}</p>}
           </div>
         );
       })}

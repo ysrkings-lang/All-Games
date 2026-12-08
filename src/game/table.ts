@@ -1,6 +1,7 @@
 // Table state for one deal: you vs bots. Pure functions; the UI holds the state.
 import { autoGroup, createDeck, dropPenalty, evaluateHand, isJoker, shuffle, type Card } from "./engine";
 import { aiTurn, shouldDrop } from "./ai";
+import type { Toss } from "./toss";
 
 export interface Player {
   id: string; name: string; bot: boolean; hand: Card[]; drawn: boolean; dropped: boolean; score?: number; eliminated?: boolean; left?: boolean;
@@ -18,6 +19,10 @@ export interface Table {
   turn: number; phase: "draw" | "discard" | "show" | "over"; winner?: string; lastActionId: number; message?: string;
   /** How many times the closed deck ran out and was rebuilt from the open pile (the screens show a short notice each time). */
   reshuffles?: number; dropPoints?: [number, number];
+  /** Seats in playing order, decided by the toss when the deal was made (absent on older saved matches: seat order). */
+  order?: number[];
+  /** The toss cards shown face-up before the deal. Public: nothing hidden in it. */
+  toss?: Toss;
   /** The computer settings this match started with (admin: Rummy computers). Absent = the built-in defaults. */
   ai?: { level: "beginner" | "intermediate" | "advanced" | "mixed"; style: "conservative" | "balanced" | "aggressive" | "mixed"; thinkMin: number; thinkMax: number };
 }
@@ -37,8 +42,10 @@ const clone = (t: Table): Table => ({ ...t, players: t.players.map((p) => ({ ...
 function nextTurn(t: Table) {
   const alive = t.players.filter((p) => !p.dropped);
   if (alive.length === 1) return finish(t, alive[0]!.id);
-  let i = t.turn;
-  do { i = (i + 1) % t.players.length; } while (t.players[i]!.dropped);
+  const order = t.order?.length ? t.order : t.players.map((_, k) => k);
+  let pos = order.indexOf(t.turn);
+  do { pos = (pos + 1) % order.length; } while (t.players[order[pos]!]!.dropped);
+  const i = order[pos]!;
   t.turn = i; t.phase = "draw"; t.lastActionId++;
 }
 

@@ -61,7 +61,7 @@ export function WaitingRoom(p: WaitingRoomProps) {
       <p className="mt-4 text-center text-xs text-muted-foreground">{p.players.length} / {p.room.capacity} players · {left > 0 ? `${left} seat${left === 1 ? '' : 's'} left` : 'room full'}</p>
 
       {online ? (
-        <p role="timer" className="mt-6 text-center text-sm text-muted-foreground">Finding players · match starts in {p.secondsLeft ?? 0}s · open seats are filled by computer players</p>
+        <p role="timer" className="mt-6 text-center text-sm text-muted-foreground">Finding players · match starts in {p.secondsLeft ?? 0}s · computer players (AI) may join</p>
       ) : isHost ? (
         <div className="mt-6 space-y-3">
           <label className="flex items-center justify-center gap-2 text-sm"><input type="checkbox" data-testid="fill-bots" checked={p.fillBots} onChange={(e) => p.onFillBots(e.target.checked)} className="h-4 w-4" />Fill empty seats with computer players</label>

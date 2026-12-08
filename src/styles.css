@@ -227,6 +227,8 @@
   }
   .google-signin { background: var(--google-background); border-color: var(--google-border); color: var(--google-text); }
   .game-root { container-type: size; --cw: min(6.4cqw, 15cqh); --ch: calc(var(--cw) * 1.4); }
+  /* Phones in landscape: the table is small, so the cards are made about 15% bigger there (a whole hand still fits in one row). */
+  @media (max-height: 560px) { .game-root { --cw: min(7.4cqw, 17.5cqh); --tx: 1.35; } }
   .rotate-landscape { position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; transform-origin: top left; transform: rotate(90deg); }
 }
 

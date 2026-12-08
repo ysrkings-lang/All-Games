@@ -103,7 +103,7 @@ export function TablePage({ game }: { game: GameCategory }) {
                 {TABLE_LEVELS.map((n) => { const locked = balance !== null && !canAffordTable(balance, n); return <Button key={n} data-testid={`level-${n}`} aria-pressed={coins === n} variant={coins === n ? 'default' : 'outline'} disabled={locked} onClick={() => setPickedLevel(n)}>{locked ? `Need ${n.toLocaleString()} coins` : n.toLocaleString()}</Button>; })}
               </div>
               <p data-testid="fee-note" className="mt-2 text-sm text-white/70">The winner takes all stakes minus a {HOUSE_FEE_PERCENT}% platform fee. With 2 players at {coins.toLocaleString()} coins: the winner gets {twoPlayerExample(coins).winnerGets.toLocaleString()}, the platform keeps {twoPlayerExample(coins).fee.toLocaleString()}.</p>
-              <p data-testid="ai-notice" className="mt-1 text-sm text-white/70">Computer players (marked <b>AI</b>) may join your table when there are not enough people. They play by the same rules, and the coins you win or lose against them are settled by the platform. This applies before you stake any coins.</p>
+              <p data-testid="ai-notice" className="mt-1 text-xs text-white/60">Computer players (marked <b>AI</b>) may join empty seats; coins won or lost against them are settled by the platform. <Link to="/terms" className="underline">Details in Terms</Link>.</p>
             </div>
           )}
           {!practiceOnly && user && account.data && account.data.coins < coins && <NotEnoughCoins need={coins} className="mb-3" />}
@@ -128,7 +128,6 @@ export function TablePage({ game }: { game: GameCategory }) {
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-xs text-white/60">When no one else is available, open online seats are filled by computer players (marked AI).</p>
           {(message || account.error) && <p role="status" className="mt-4 text-sm text-white/75">{message || account.error?.message}</p>}
         </section>
       </div>

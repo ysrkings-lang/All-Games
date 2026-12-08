@@ -1,4 +1,5 @@
 import { deal, type Table } from './table';
+import { TOSS_TOTAL_MS, tossForTurn } from './toss';
 export type Mode = 1 | 2 | 3 | 101 | 201 | 300;
 export const MODES: Mode[] = [1, 2, 3, 101, 201, 300];
 export const isPool = (m: Mode) => m === 101 || m === 201;
@@ -14,16 +15,16 @@ function dealFor(names: string[], mode: Mode, round: number, eliminated: Set<num
   const t = deal(names);
   if (isPool(mode)) t.dropPoints = poolDrops(mode);
   t.players = t.players.map((p, i) => ({ ...p, bot: bots[i] ?? p.bot, ...(eliminated.has(i) ? { dropped: true, hand: [], eliminated: true } : {}) }));
-  let turn = (round - 1) % t.players.length;
-  for(let checked=0;checked<t.players.length && t.players[turn]?.dropped;checked++) turn = (turn + 1) % t.players.length;
-  t.turn = turn;
+  // Who plays first: a toss decided here on the server (see toss.ts). Seats that are out of the deal do not take part.
+  const toss = tossForTurn(t.players.map((_, i) => i).filter((i) => !t.players[i]!.dropped));
+  t.turn = toss.first; t.order = toss.order; t.toss = toss;
   return t;
 }
 export function createMatch(names: string[], deals: Mode, turnSeconds:30|60=30, resultSeconds=RESULT_SECONDS): Match {
   const table = dealFor(names, deals, 1);
   const start = deals === 1 || deals===300 || isPool(deals) ? 0 : MAX_DEAL_PENALTY * deals;
   const now=Date.now();
-  return { table, deals, round: 1, totals: Object.fromEntries(table.players.map(p => [p.id, start])), settled: false, deadline: now + turnSeconds*1000, turnSeconds,resultSeconds,startedAt:now,wins:{},penalties:{} };
+  return { table, deals, round: 1, totals: Object.fromEntries(table.players.map(p => [p.id, start])), settled: false, deadline: now + TOSS_TOTAL_MS + turnSeconds*1000, turnSeconds,resultSeconds,startedAt:now,wins:{},penalties:{} };
 }
 export function settleMatch(m: Match): Match {
   if (m.table.phase !== 'over' || m.settled) return m;
@@ -60,7 +61,7 @@ export function nextDeal(m: Match): Match {
   const eliminated = new Set(settled.table.players.map((p, i) => ((isPool(m.deals) && !alive.has(p.id)) || left.has(p.id) ? i : -1)).filter(i => i >= 0));
   const round = settled.round + 1;
   const table = dealFor(settled.table.players.map(p => p.name), m.deals, round, eliminated, settled.table.players.map(p => p.bot));
-  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + (m.turnSeconds??30)*1000 };
+  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + TOSS_TOTAL_MS + (m.turnSeconds??30)*1000 };
 }
 export function matchWinners(m: Match): string[] {
   if (!matchOver(m)) return [];
