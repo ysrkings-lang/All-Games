@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { adminRummyDashboard } from '@/features/admin/rummy-ai.functions';
+import { adminRummyComputers, adminRummyDashboard } from '@/features/admin/rummy-ai.functions';
 import { Card, Notice, Stat, num, td, th, when } from '@/components/admin/ui';
 
 const sign = (n: number) => `${n >= 0 ? '+' : '−'}${num(Math.abs(n))}`;
@@ -9,6 +9,8 @@ const sign = (n: number) => `${n >= 0 ? '+' : '−'}${num(Math.abs(n))}`;
 export function RummyDashboardCard() {
   const fn = useServerFn(adminRummyDashboard);
   const q = useQuery({ queryKey: ['admin', 'rummy-dashboard'], queryFn: () => fn(), refetchInterval: 5_000 });
+  const computersFn = useServerFn(adminRummyComputers);
+  const computers = useQuery({ queryKey: ['admin', 'rummy-computers'], queryFn: () => computersFn(), refetchInterval: 15_000 });
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   const d = q.data;
   return (
@@ -31,6 +33,9 @@ export function RummyDashboardCard() {
           <div className="mt-4 flex gap-2 text-sm">{(['day', 'week', 'month'] as const).map((p) => <button key={p} type="button" onClick={() => setPeriod(p)} aria-pressed={period === p} className={`rounded border px-3 py-1 ${period === p ? 'border-primary text-primary' : 'border-border'}`}>{p === 'day' ? 'Daily' : p === 'week' ? 'Weekly' : 'Monthly'}</button>)}</div>
           <div className="mt-2 overflow-x-auto"><table className="w-full" data-testid="rd-report"><thead><tr><th className={th}>Period starting</th><th className={th}>Games</th><th className={th}>Human credits</th><th className={th}>Human debits</th><th className={th}>Reserve net</th><th className={th}>AI won</th><th className={th}>AI lost</th></tr></thead>
             <tbody>{d.reports[period].map((r) => <tr key={r.period} className="border-t border-border"><td className={td}>{r.period}</td><td className={td}>{num(r.games)}</td><td className={td}>{num(r.humanCredits)}</td><td className={td}>{num(r.humanDebits)}</td><td className={td}>{sign(r.reserveNet)}</td><td className={td}>{num(r.aiWon)}</td><td className={td}>{num(r.aiLost)}</td></tr>)}{d.reports[period].length === 0 && <tr><td className={td} colSpan={7}>Nothing yet.</td></tr>}</tbody></table></div>
+          <h3 className="mt-5 text-sm font-semibold">Each computer player</h3>
+          <div className="mt-1 overflow-x-auto"><table className="w-full" data-testid="rd-computers"><thead><tr><th className={th}>Computer</th><th className={th}>Matches</th><th className={th}>Wins</th><th className={th}>Losses</th><th className={th}>Won</th><th className={th}>Lost</th><th className={th}>Net</th></tr></thead>
+            <tbody>{(computers.data ?? []).map((c) => <tr key={c.name} className="border-t border-border" data-testid="rd-computer-row"><td className={td}>{c.name} (AI)</td><td className={td}>{num(c.matches)}</td><td className={td}>{num(c.wins)}</td><td className={td}>{num(c.losses)}</td><td className={td}>{num(c.won)}</td><td className={td}>{num(c.lost)}</td><td className={td}>{sign(c.net)}</td></tr>)}{(computers.data ?? []).length === 0 && <tr><td className={td} colSpan={7}>No computer has played yet.</td></tr>}</tbody></table></div>
           <h3 className="mt-5 text-sm font-semibold">Match-wise transactions (last 50)</h3>
           <div className="mt-1 overflow-x-auto"><table className="w-full" data-testid="rd-matches"><thead><tr><th className={th}>When</th><th className={th}>Game ID</th><th className={th}>People (transaction)</th><th className={th}>Computers (AI ledger)</th><th className={th}>Reserve</th></tr></thead>
             <tbody>{d.matches.map((m) => <tr key={m.txId} className="border-t border-border">

@@ -14,6 +14,11 @@ export function DealAnimation({ table, mySeat, dealKey }: { table: Table; mySeat
   const steps = useMemo(() => dealPlan(table.players.map((p) => p.hand.length), (table.turn) % table.players.length), [dealKey]);
   useEffect(() => {
     if (!fresh) { setPhase('done'); return; }
+    // Play the toss/deal only once per deal: a refresh (or coming back) before the first move must not show it again.
+    const seenKey = `jsk-deal-anim-${dealKey}`;
+    const seenAt = Number(sessionStorage.getItem(seenKey) ?? 0);
+    if (seenAt && Date.now() - seenAt > 1500) { setPhase('done'); return; }
+    if (!seenAt) sessionStorage.setItem(seenKey, String(Date.now()));
     const skip = localStorage.getItem(SKIP_KEY) === '1';
     setDealt(0);
     // The toss is always shown (3 s of cards, then the players slide to their new seats), even when the dealing animation is switched off.

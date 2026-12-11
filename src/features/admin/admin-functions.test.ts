@@ -9,7 +9,7 @@ const files = [dir, join(dir, '..', 'analytics'), join(dir, '..', 'monitor'), jo
 // player-facing / public functions that live beside the admin ones on purpose
 const PUBLIC = new Set(['trackSessionStart', 'trackSessionPing', 'getPublicSettings', 'getSitePage', 'createSupportTicket', 'mySupportTickets', 'mySupportThread', 'replyToMyTicket']);
 // admin functions that only read (no audit row needed)
-const READ_ONLY = /^(adminOverview|adminAuditLog|adminPlayersList|adminPlayerProfile|adminRummyInfo|adminTpTiers|adminAvGet|adminRlGet|adminWalletSearch|adminWalletDetail|adminHouseWallet|adminRummySettlements|adminAiConfigGet|adminRummyDashboard|adminTournamentDetail|adminSupportInbox|adminSupportThread|adminSettingsGet|adminChatWordsGet|adminClubsList|adminAnalytics|adminAnalyticsCoins|adminAnalyticsPayments|adminHealth|adminErrorsList|adminFraudList)$/;
+const READ_ONLY = /^(adminOverview|adminAuditLog|adminPlayersList|adminPlayerProfile|adminRummyInfo|adminTpTiers|adminAvGet|adminRlGet|adminWalletSearch|adminWalletDetail|adminHouseWallet|adminRummySettlements|adminAiConfigGet|adminRummyDashboard|adminRummyComputers|adminTournamentDetail|adminSupportInbox|adminSupportThread|adminSettingsGet|adminChatWordsGet|adminClubsList|adminAnalytics|adminAnalyticsCoins|adminAnalyticsPayments|adminHealth|adminErrorsList|adminFraudList)$/;
 
 function functionsOf(file: string) {
   const src = readFileSync(file, 'utf8');

@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { aiConfigFromRow, DEFAULT_AI_CONFIG, type AiConfig } from '@/game/ai-config';
 import { setCachedAiConfig } from '@/features/ai-config.server';
 import { adminDb, requireAdmin, writeAudit } from './guard.server';
+import { aggregateComputers, type AiLedgerRow, type ComputerRow } from './rummy-computers';
 
 /** The computer-opponent settings (migration 0045). `ready` is false until the migration is applied. */
 export const adminAiConfigGet = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<{ ready: boolean; config: AiConfig }> => {
@@ -33,6 +34,15 @@ export const adminAiConfigSet = createServerFn({ method: 'POST' }).middleware([r
   setCachedAiConfig(null);
   await writeAudit(a, context.userId, 'rummy_ai_config', { before: before.data ?? null, after: r.data });
   return aiConfigFromRow(r.data);
+});
+
+/** Admin > Wallet: one row per computer player (from the AI ledger, migration 0045). Empty until the migration is applied or a computer has played. */
+export const adminRummyComputers = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<ComputerRow[]> => {
+  await requireAdmin(context);
+  const a = await adminDb();
+  const r = await a.from('rummy_ai_settlements').select('ai_name,result,amount').order('created_at', { ascending: false }).limit(20000);
+  if (r.error) return [];
+  return aggregateComputers((r.data ?? []) as AiLedgerRow[]);
 });
 
 export type RummyDashboard = {

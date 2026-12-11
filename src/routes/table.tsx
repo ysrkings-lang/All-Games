@@ -253,12 +253,14 @@ function TablePage() {
       )}
 
       {table.phase === "show" && (
-        <div data-testid="show-panel" className="absolute inset-x-[6cqw] top-[13cqh] z-30 rounded-xl border border-gold bg-card/95 p-[1.5cqh] text-center shadow-gold">
-          <p className="text-[length:calc(2.7cqh*var(--tx,1))] font-bold text-gold">{table.players.find((p) => p.id === table.winner)?.name} declared!</p>
-          <p data-testid="show-text" className="mb-[0.6cqh] text-[length:calc(2.2cqh*var(--tx,1))]">{mustShow ? `Arrange your cards into sequences and sets to lower your points · ${seconds}s` : "Waiting for the others to show their cards…"}</p>
-          {mustShow && <p className="mb-[1cqh] text-[length:calc(2.4cqh*var(--tx,1))] font-bold">Your points now: <span data-testid="live-points">{handPoints(cardGroups, table.wildRank)}</span></p>}
-          <ShownHands players={table.players} wildRank={table.wildRank} winnerId={table.winner} only={table.winner} />
-          {mustShow && <div className="mt-[1cqh]"><CtlButton tone="success" onClick={doShow}>Submit cards</CtlButton></div>}
+        <div data-testid="show-panel" className="absolute inset-x-[6cqw] top-[12cqh] z-30 max-h-[44cqh] overflow-auto rounded-xl border border-gold bg-card/95 p-[1.2cqh] text-center shadow-gold">
+          <div className="flex flex-wrap items-center justify-center gap-x-[2cqw] gap-y-[0.4cqh]">
+            <p className="text-[length:max(3cqh,15px)] font-bold text-gold">{table.players.find((p) => p.id === table.winner)?.name} declared!</p>
+            <p data-testid="show-text" className="text-[length:max(2.4cqh,12px)]">{mustShow ? `Arrange your cards into sequences and sets to lower your points · ${seconds}s` : "Waiting for the others to show their cards…"}</p>
+            {mustShow && <p className="text-[length:max(2.8cqh,14px)] font-bold">Your points now: <span data-testid="live-points">{handPoints(cardGroups, table.wildRank)}</span></p>}
+            {mustShow && <CtlButton tone="success" className="h-[7cqh] min-w-0" onClick={doShow}>Submit cards</CtlButton>}
+          </div>
+          <div className="mt-[0.6cqh]"><ShownHands compact players={table.players} wildRank={table.wildRank} winnerId={table.winner} only={table.winner} /></div>
         </div>
       )}
 
