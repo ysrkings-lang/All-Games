@@ -21,6 +21,8 @@ export interface Table {
   reshuffles?: number; dropPoints?: [number, number];
   /** Seats in playing order, decided by the toss when the deal was made (absent on older saved matches: seat order). */
   order?: number[];
+  /** The seat that played first in this deal (the next deal starts with the next player in `order`). */
+  firstSeat?: number;
   /** The toss cards shown face-up before the deal. Public: nothing hidden in it. */
   toss?: Toss;
   /** The computer settings this match started with (admin: Rummy computers). Absent = the built-in defaults. */

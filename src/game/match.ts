@@ -11,13 +11,21 @@ export const MAX_DEAL_PENALTY = 80;
 export const RESULT_SECONDS = 10;
 export interface Match { /** Tournament tables: a person who misses this many turns in a row is out. Missed turns so far, per player, in `missed`. */ autoForfeit?: number; missed?: Record<string, number>; table: Table; deals: Mode; round: number; totals: Record<string, number>; settled: boolean; deadline: number; left?: string[]; turnSeconds?:30|60; resultSeconds?:number; nextDealAt?:number; startedAt?:number; wins?:Record<string,number>; penalties?:Record<string,number>; /** Disconnect protection: people who already used their one-time +45 s grace in this match. */ grace?:string[]; /** The person whose browser went quiet on their turn and is inside the grace time (shown to the others as Reconnecting…). */ reconnecting?:string|null }
 
-function dealFor(names: string[], mode: Mode, round: number, eliminated: Set<number> = new Set(), bots: boolean[] = []): Table {
+function dealFor(names: string[], mode: Mode, round: number, eliminated: Set<number> = new Set(), bots: boolean[] = [], prev?: Table): Table {
   const t = deal(names);
   if (isPool(mode)) t.dropPoints = poolDrops(mode);
   t.players = t.players.map((p, i) => ({ ...p, bot: bots[i] ?? p.bot, ...(eliminated.has(i) ? { dropped: true, hand: [], eliminated: true } : {}) }));
   // Who plays first: a toss decided here on the server (see toss.ts). Seats that are out of the deal do not take part.
+  if (prev?.order?.length) {
+    // Later deals of the same match: NO new toss. The seat order stays and the first player moves on to the next one still playing.
+    t.order = prev.order;
+    let pos = prev.order.indexOf(prev.firstSeat ?? prev.order[0]!);
+    do { pos = (pos + 1) % prev.order.length; } while (t.players[prev.order[pos]!]!.dropped);
+    t.turn = prev.order[pos]!; t.firstSeat = t.turn;
+    return t;
+  }
   const toss = tossForTurn(t.players.map((_, i) => i).filter((i) => !t.players[i]!.dropped));
-  t.turn = toss.first; t.order = toss.order; t.toss = toss;
+  t.turn = toss.first; t.firstSeat = toss.first; t.order = toss.order; t.toss = toss;
   return t;
 }
 export function createMatch(names: string[], deals: Mode, turnSeconds:30|60=30, resultSeconds=RESULT_SECONDS): Match {
@@ -60,8 +68,8 @@ export function nextDeal(m: Match): Match {
   const alive = new Set(poolAlive(settled)); const left = new Set(settled.left ?? []);
   const eliminated = new Set(settled.table.players.map((p, i) => ((isPool(m.deals) && !alive.has(p.id)) || left.has(p.id) ? i : -1)).filter(i => i >= 0));
   const round = settled.round + 1;
-  const table = dealFor(settled.table.players.map(p => p.name), m.deals, round, eliminated, settled.table.players.map(p => p.bot));
-  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + TOSS_TOTAL_MS + (m.turnSeconds??30)*1000 };
+  const table = dealFor(settled.table.players.map(p => p.name), m.deals, round, eliminated, settled.table.players.map(p => p.bot), settled.table);
+  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + (table.toss ? TOSS_TOTAL_MS : 0) + (m.turnSeconds??30)*1000 };
 }
 export function matchWinners(m: Match): string[] {
   if (!matchOver(m)) return [];

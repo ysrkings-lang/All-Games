@@ -81,15 +81,18 @@ describe('seats follow the toss order, and everyone sees themselves at the botto
 });
 
 describe('the toss is decided on the server only', () => {
-  it('a new match and every next deal carries the toss, and the first turn is the toss winner', () => {
+  it('only a new match has a toss; next deals keep the order and the first turn moves to the next player', () => {
     let m = createMatch(['A', 'B', 'C'], 2);
     expect(m.table.toss).toBeDefined();
     expect(m.table.turn).toBe(m.table.toss!.first);
     expect(m.table.order).toEqual(m.table.toss!.order);
     m = { ...m, table: { ...m.table, phase: 'over', winner: 'p0', players: m.table.players.map((p, i) => ({ ...p, score: i === 0 ? 0 : 20 })) } };
     const n = nextDeal(m);
-    expect(n.table.toss).toBeDefined();
-    expect(n.table.turn).toBe(n.table.toss!.first);
+    expect(n.table.toss).toBeUndefined();
+    expect(n.table.order).toEqual(m.table.order);
+    const o = m.table.order!;
+    expect(n.table.turn).toBe(o[(o.indexOf(m.table.toss!.first) + 1) % o.length]);
+    expect(n.deadline - Date.now()).toBeLessThanOrEqual(30000);
   });
   it('turns then follow the toss order, not the seat order', () => {
     const m = createMatch(['A', 'B', 'C'], 1);
