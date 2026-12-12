@@ -215,7 +215,7 @@ function TablePage() {
       <div data-testid="center-area" style={{ ['--cw' as string]: `calc(min(6.4cqw, 15cqh) * ${CENTER_SCALE})`, ['--ch' as string]: `calc(min(6.4cqw, 15cqh) * ${CENTER_SCALE} * 1.4)` }} className="absolute left-1/2 top-[33cqh] flex -translate-x-1/2 items-end gap-[3cqw]">
         <div className="flex flex-col items-center gap-[0.6cqh]">
           <div className="relative">
-            <PlayingCard card={table.wild} small />
+            <PlayingCard card={table.wild} wild />
           </div>
           <span className="text-[length:calc(2cqh*var(--tx,1))] font-bold text-gold">WILD JOKER</span>
         </div>
@@ -249,6 +249,7 @@ function TablePage() {
         </button>
       ) : (
       <Hand groups={cardGroups} wildRank={table.wildRank} selected={selected} portrait={portrait} dealt={dealt} freshId={freshId} locked={handLocked || me.dropped}
+        onDiscard={myTurn && table.phase === "discard" ? (id) => { setTable(discard(table, ME, id)); setSelected([]); } : undefined}
         onTap={toggle} onMove={(id, g, i) => setGroups((cur) => moveCard(cur, id, g, i))} onMoveGroup={(g, dir) => setGroups((cur) => moveGroup(cur, g, dir))} />
       )}
 
@@ -285,7 +286,7 @@ function TablePage() {
       {confirm && (
         <Modal>
           <h2 className="font-display text-[length:calc(4cqh*var(--tx,1))] font-extrabold text-gold">
-            {confirm === "drop" ? "Drop this game?" : confirm === "declare" ? "Declare your hand?" : "Leave the table?"}
+            {confirm === "drop" ? "Drop this game?" : confirm === "declare" ? "Declare your hand?" : "Are you sure you want to exit?"}
           </h2>
           <p className="mt-[1cqh] text-[length:calc(2.6cqh*var(--tx,1))] text-muted-foreground">
             {confirm === "drop" ? `You will lose ${table.dropPoints ? table.dropPoints[me.drawn ? 1 : 0] : me.drawn ? 40 : 20} points.` : confirm === "declare" ? "The selected card goes to Finish Slot and your groups are checked." : me.dropped || table.phase === "over" ? "Return to the lobby." : "Leaving counts as a drop."}
@@ -294,7 +295,7 @@ function TablePage() {
             <CtlButton tone="neutral" onClick={() => setConfirm(null)}>Cancel</CtlButton>
             {confirm === "drop" && <CtlButton tone="danger" onClick={doDrop}>Drop</CtlButton>}
             {confirm === "declare" && <CtlButton tone="success" onClick={doDeclare}>Declare</CtlButton>}
-            {confirm === "exit" && <CtlButton tone="danger" onClick={leave}>Leave</CtlButton>}
+            {confirm === "exit" && <CtlButton tone="danger" onClick={leave}>Exit</CtlButton>}
           </div>
         </Modal>
       )}

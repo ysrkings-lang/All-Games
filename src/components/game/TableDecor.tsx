@@ -1,5 +1,7 @@
 import logo from '@/assets/jsk-logo.png';
 import { faceOf } from '@/components/social/Avatar';
+import { useState } from 'react';
+import { avatarPhotoUrl } from '@/features/avatar-photo';
 /** Oval felt table with a faint JSK logo printed in the centre. */
 export function TableWatermark() {
   return (
@@ -15,8 +17,10 @@ export function avatarUrl(name: string) {
   return `https://api.dicebear.com/9.x/${STYLES[h % STYLES.length]}/svg?seed=${encodeURIComponent(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
 }
 /** The picture the player chose (pic = "a1".."a12") fills the round frame; without one, the illustrated picture for the name. */
-export function Avatar({ name, className, pic }: { name: string; className?: string; pic?: string | null | undefined }) {
+export function Avatar({ name, className, pic, uid }: { name: string; className?: string; pic?: string | null | undefined; /** A real player's id: their uploaded photo shows first when there is one. */ uid?: string | undefined }) {
+  const [noPhoto, setNoPhoto] = useState(false);
   const face = faceOf(pic);
+  if (uid && !noPhoto) return <img data-testid="player-photo" src={avatarPhotoUrl(uid)} alt="" className="h-full w-full rounded-full object-cover" onError={() => setNoPhoto(true)} />;
   if (face) return <span data-testid="chosen-avatar" data-pic={pic} className="grid h-full w-full place-items-center rounded-full text-[length:calc(4.4cqh*var(--tx,1))] leading-none" style={{ background: face[1] }}>{face[0]}</span>;
   return <img src={avatarUrl(name)} alt="" loading="lazy" className={className ?? 'h-full w-full rounded-full object-cover'} />;
 }

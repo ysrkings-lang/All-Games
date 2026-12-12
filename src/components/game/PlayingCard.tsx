@@ -7,13 +7,13 @@ export function PlayingCard({ card, wild, className, style, small }: { card: Car
   const printed = card.rank === 0;
   return (
     <div
-      className={cn("relative select-none rounded-[8%] bg-playing-card shadow-card border border-card-black/20", red ? "text-card-red" : "text-card-black", className)}
+      className={cn("relative select-none rounded-[8%] bg-playing-card shadow-card border border-card-black/20", red ? "text-card-red" : "text-card-black", (wild || printed) && "joker-glow ring-[0.35cqh] ring-gold bg-gradient-to-b from-amber-50 to-amber-200", className)}
       style={{ width: small ? "calc(var(--cw) * 0.8)" : "var(--cw)", height: small ? "calc(var(--ch) * 0.8)" : "var(--ch)", ...style }}
     >
       {printed ? (
         <div className="flex h-full flex-col items-center justify-center text-card-red">
-          <span style={{ fontSize: "calc(var(--cw) * 0.5)" }}>🃏</span>
-          <span className="font-display font-extrabold" style={{ fontSize: "calc(var(--cw) * 0.16)" }}>JOKER</span>
+          <span style={{ fontSize: "calc(var(--cw) * 0.68)" }}>🃏</span>
+          <span className="font-display font-extrabold" style={{ fontSize: "calc(var(--cw) * 0.22)" }}>JOKER</span>
         </div>
       ) : (
         <>
@@ -25,7 +25,7 @@ export function PlayingCard({ card, wild, className, style, small }: { card: Car
         </>
       )}
       {wild && !printed && (
-        <span className="absolute right-[6%] top-[5%] rounded-sm bg-gold px-[3%] font-extrabold text-primary-foreground" style={{ fontSize: "calc(var(--cw) * 0.14)" }}>J</span>
+        <span className="absolute right-[6%] top-[5%] rounded-[20%] bg-gold px-[6%] font-extrabold leading-tight text-primary-foreground" style={{ fontSize: "calc(var(--cw) * 0.26)" }}>J</span>
       )}
     </div>
   );

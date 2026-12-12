@@ -5,7 +5,9 @@ import { createDeck, shuffle, type Card } from './engine';
 /** The toss cards are shown for 3 seconds, then the players slide to their new seats (MOVE_MS, with "<name> plays first"), then the deal starts. The turn timer starts after all of it. */
 export const TOSS_MS = 3000;
 export const MOVE_MS = 1800;
-export const TOSS_TOTAL_MS = TOSS_MS + MOVE_MS;
+/** A new match opens with "The game will start in N seconds" before the toss. */
+export const START_COUNTDOWN_MS = 5000;
+export const TOSS_TOTAL_MS = START_COUNTDOWN_MS + TOSS_MS + MOVE_MS;
 /** Time the deal animation (shuffle, wild joker, dealing) needs: nobody, computers included, moves before the player has seen the joker and the cards. */
 export const DEAL_ANIM_MS = 4500;
 

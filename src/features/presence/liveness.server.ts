@@ -1,6 +1,6 @@
 // Server / worker only. Reads the heartbeats and writes the disconnect log (migration 0041). Every function fails OPEN: if the tables are missing
 // (0041 not applied yet) nobody is "offline" and nothing is logged, so the games behave exactly as before.
-import { isOffline, offlineSeatIds, type DisconnectEvent, type DisconnectKind, type HeartbeatGame } from '@/game/liveness';
+import { isOffline, longOfflineSeatIds, offlineSeatIds, type DisconnectEvent, type DisconnectKind, type HeartbeatGame } from '@/game/liveness';
 
 const db = async (): Promise<any> => (await import('@/integrations/supabase/client.server')).supabaseAdmin;
 
@@ -26,6 +26,16 @@ export async function rummyOfflineIds(roomId: string, now = Date.now()): Promise
     if (p.error || !(p.data ?? []).length) return new Set();
     const hb = await lastHeartbeats((p.data as { user_id: string }[]).map((x) => x.user_id), 'rummy');
     return offlineSeatIds((p.data as { user_id: string; seat: number }[]).map((x) => ({ seat: x.seat, last_heartbeat: hb.get(x.user_id) ?? null })), now);
+  } catch { return new Set(); }
+}
+
+/** Seat ids of the people at this table who have sent no heartbeat for 30 s (the 30-second auto-drop). A failing read means nobody. */
+export async function rummyLongOfflineIds(roomId: string, now = Date.now()): Promise<Set<string>> {
+  try {
+    const p = await (await db()).from('room_players').select('user_id,seat').eq('room_id', roomId);
+    if (p.error || !(p.data ?? []).length) return new Set();
+    const hb = await lastHeartbeats((p.data as { user_id: string }[]).map((x) => x.user_id), 'rummy');
+    return longOfflineSeatIds((p.data as { user_id: string; seat: number }[]).map((x) => ({ seat: x.seat, last_heartbeat: hb.get(x.user_id) ?? null })), now);
   } catch { return new Set(); }
 }
 

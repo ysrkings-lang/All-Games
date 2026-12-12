@@ -27,8 +27,8 @@ export function PlayingCard({
 }: PlayingCardProps) {
   const sizeClasses = {
     xs: "w-7 h-10 text-[10px] rounded",
-    sm: "w-10 h-14 text-xs rounded-md",
-    md: "w-13 h-19 sm:w-15 sm:h-22 text-sm rounded-lg",
+    sm: "w-12 h-[4.25rem] text-sm rounded-md",
+    md: "w-16 h-24 sm:w-[4.5rem] sm:h-[6.5rem] text-base rounded-lg",
     lg: "w-16 h-24 sm:w-20 sm:h-28 text-base rounded-lg",
   }[size];
 
@@ -37,13 +37,13 @@ export function PlayingCard({
       <div
         style={{ animationDelay: `${delayMs}ms` }}
         className={cn(
-          "jsk-card-deal relative select-none overflow-hidden border border-primary/60 bg-gradient-to-br from-crimson via-card to-emerald-deep shadow-lg",
+          "jsk-card-deal relative select-none overflow-hidden border-2 border-white/80 bg-gradient-to-br from-[#d4172f] via-[#9b0f22] to-[#5e0a16] shadow-lg",
           sizeClasses,
           className,
         )}
       >
-        <div className="absolute inset-1 rounded-[inherit] border border-primary/40 flex items-center justify-center">
-          <span className="font-display font-bold text-primary/90 text-[0.65em] tracking-widest">JSK</span>
+        <div className="absolute inset-1 rounded-[inherit] border border-[#f1c85a]/70 flex items-center justify-center">
+          <span className="font-display font-bold text-[#f1c85a] text-[0.65em] tracking-widest">JSK</span>
         </div>
       </div>
     );
@@ -56,20 +56,20 @@ export function PlayingCard({
     <div
       style={{ animationDelay: `${delayMs}ms` }}
       className={cn(
-        "jsk-card-deal relative select-none flex flex-col justify-between bg-ivory p-1 sm:p-1.5 shadow-xl border",
-        isJoker ? "border-2 border-primary ring-2 ring-primary/50" : "border-border/70",
+        "jsk-card-deal relative select-none flex flex-col justify-between bg-white p-1 sm:p-1.5 shadow-xl border",
+        isJoker ? "border-2 border-primary ring-2 ring-primary/50" : "border-gray-300",
         sizeClasses,
         className,
       )}
     >
-      <div className={cn("leading-none font-bold flex flex-col items-start", isRed ? "text-crimson" : "text-background")}>
+      <div className={cn("leading-none font-bold flex flex-col items-start", isRed ? "text-[#d4172f]" : "text-[#111827]")}>
         <span>{card.rank}</span>
         <span className="text-[0.85em]">{sym}</span>
       </div>
       <div
         className={cn(
           "self-center text-[1.4em] leading-none",
-          isRed ? "text-crimson" : "text-background",
+          isRed ? "text-[#d4172f]" : "text-[#111827]",
         )}
       >
         {sym}

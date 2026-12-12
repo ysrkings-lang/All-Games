@@ -48,7 +48,7 @@ export const roomData=createServerFn({method:'POST'}).middleware([requireSupabas
  const chat=await context.supabase.from('room_messages').select('id,display_name,body,created_at,user_id').eq('room_id',data.id).order('created_at',{ascending:false}).limit(30);
  await supabaseAdmin.from('player_session_history').update({last_seen_at:new Date().toISOString()}).eq('room_id',data.id).eq('user_id',context.userId).is('ended_at',null).lt('last_seen_at',new Date(Date.now()-30000).toISOString());
  const coins=match?await coinOutcome(room.id,match,context.userId):null;
- return {room,players,seat,coins,match:match?playerView(match,seat):null,scoreboard:match?scoreboard(match):[],serverNow:Date.now(),reminderMinutes:limits.data?.reminder_minutes??30,chat:(chat.data??[]).reverse(),chip,waitSeconds:aiCfg.waitSeconds};
+ return {room,players,seat,coins,match:match?playerView(match,seat):null,scoreboard:match?scoreboard(match):[],serverNow:Date.now(),reminderMinutes:limits.data?.reminder_minutes??30,chat:(chat.data??[]).reverse(),chip,waitSeconds:aiCfg.waitSeconds,aiSeats:room.kind==='online'?aiSeatsAllowed(aiCfg,players.length,room.capacity):0,aiNames:room.kind==='online'?seatNames(aiSeatsAllowed(aiCfg,players.length,room.capacity),players.map(p=>p.display_name),seededRandom(room.id)):[]};
  }
  throw new Error('Room updated. Please retry.');
 });

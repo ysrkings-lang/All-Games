@@ -283,12 +283,12 @@
 }
 
 @utility jsk-felt-table {
-  background: radial-gradient(ellipse at center, oklch(0.36 0.105 157) 0%, oklch(0.26 0.08 159) 55%, oklch(0.17 0.048 162) 100%);
+  background: radial-gradient(ellipse at center, oklch(0.62 0.1 165) 0%, oklch(0.5 0.095 163) 60%, oklch(0.4 0.08 162) 100%);
+  border: 7px solid #3a2418;
   box-shadow:
-    inset 0 0 48px oklch(0.08 0.02 162 / 75%),
-    0 0 0 6px oklch(0.24 0.04 55),
-    0 0 0 9px oklch(0.79 0.155 82 / 55%),
-    0 24px 60px oklch(0.04 0.01 160 / 85%);
+    inset 0 0 40px oklch(0.2 0.04 162 / 60%),
+    0 0 0 3px #1c110a,
+    0 18px 40px oklch(0.04 0.01 160 / 70%);
 }
 
 @utility jsk-card-deal {
@@ -370,3 +370,14 @@
 
 /* Jumping to an in-page section (the hero "Play now" goes to the Games cards) scrolls smoothly, unless the player asked for less motion. */
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Dragging a card while a discard is possible: the open deck glows so the player sees where to drop it */
+body[data-card-drag="1"] [data-flight="open-deck"] {
+  border-radius: 0.5rem;
+  outline: 3px dashed oklch(0.79 0.155 82);
+  outline-offset: 4px;
+  box-shadow: 0 0 22px oklch(0.79 0.155 82 / 70%);
+}
+
+/* Jokers (the wild rank and the printed joker) stand out in a hand and on the table */
+.joker-glow { box-shadow: 0 0 1.6cqh oklch(0.79 0.155 82 / 85%); }

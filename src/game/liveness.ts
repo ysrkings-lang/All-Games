@@ -4,6 +4,8 @@ import type { Match } from './match';
 
 export const HEARTBEAT_MS = 5_000;
 export const OFFLINE_MS = 10_000;
+/** Rummy: a person on their turn whose browser has been silent this long (30 s) is dropped at once, without waiting for the turn timer. */
+export const DISCONNECT_DROP_MS = 30_000;
 /** Rummy: an offline person on their turn gets this much extra time, ONCE per match, then is dropped (not auto-played). */
 export const RUMMY_GRACE_MS = 45_000;
 /** Teen Patti: an offline person gets this much extra time, ONCE per round, then is packed (never auto-bet). */
@@ -28,6 +30,15 @@ export function isOffline(lastHeartbeat: string | number | null | undefined, now
 /** Rummy seat ids ("p0", "p1"...) of the people who are offline. `seats` pairs a seat number with that person's last ping (null = never pinged). */
 export function offlineSeatIds(seats: { seat: number; last_heartbeat: string | null }[], now: number): Set<string> {
   return new Set(seats.filter((s) => isOffline(s.last_heartbeat, now)).map((s) => `p${s.seat}`));
+}
+
+/** Seat ids ("p0"...) of people who have been silent for DISCONNECT_DROP_MS or more (the 30-second auto-drop). Same rules as isOffline: never pinged = not offline. */
+export function longOfflineSeatIds(seats: { seat: number; last_heartbeat: string | null }[], now: number): Set<string> {
+  return new Set(seats.filter((s) => {
+    if (s.last_heartbeat === null) return false;
+    const t = Date.parse(s.last_heartbeat);
+    return Number.isFinite(t) && now - t >= DISCONNECT_DROP_MS;
+  }).map((s) => `p${s.seat}`));
 }
 
 export interface DisconnectEvent { playerId: string; kind: Extract<DisconnectKind, 'grace' | 'auto_drop'> }

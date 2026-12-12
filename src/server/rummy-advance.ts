@@ -14,6 +14,8 @@ export interface RummyDeps {
   finished(roomId: string, match: Match): Promise<void>;
   /** Seat ids ("p0"...) of the people at this table with no heartbeat for 10 s. Optional: without it nobody counts as offline. */
   offline?(roomId: string): Promise<ReadonlySet<string>>;
+  /** Seat ids silent for 30 s or more (the 30-second auto-drop). Asked on every pass for a table where a PERSON is on turn. Optional. */
+  offlineLong?(roomId: string): Promise<ReadonlySet<string>>;
   /** Write what the advance did about offline people (grace given, auto-drop) to the disconnect log. */
   record?(roomId: string, events: DisconnectEvent[]): Promise<void>;
   now(): number;
@@ -26,12 +28,18 @@ export async function advanceRummyRooms(d: RummyDeps, log: (line: string) => voi
     try {
       const match = await d.loadMatch(room.id);
       if (!match) continue;
-      let next = advanceTimedTurn(match, d.now());
+      // 30-second auto-drop: somebody on turn who has been silent for 30 s is dropped now (even before their turn timer ends).
+      let offlineLong: ReadonlySet<string> | undefined;
+      if (d.offlineLong && match.table.phase !== 'over' && match.table.phase !== 'show' && !match.table.players[match.table.turn]?.bot) {
+        const long = await d.offlineLong(room.id).catch(() => new Set<string>());
+        if (long.size) offlineLong = long;
+      }
+      let next = advanceTimedTurn(match, d.now(), offlineLong ? { offlineLong } : {});
       if (next === match) continue; // nothing is due
       // Disconnect protection: when a PERSON's turn ran out, look at who is offline (one query, only then) and decide again.
       if (d.offline && !match.table.players[match.table.turn]?.bot) {
         const offline = await d.offline(room.id).catch(() => new Set<string>());
-        if (offline.size) next = advanceTimedTurn(match, d.now(), { offline });
+        if (offline.size) next = advanceTimedTurn(match, d.now(), offlineLong ? { offline, offlineLong } : { offline });
       }
       const over = matchOver(next);
       if (!(await d.commit(room.id, room.version, next, over ? 'finished' : 'playing'))) continue; // somebody else moved first

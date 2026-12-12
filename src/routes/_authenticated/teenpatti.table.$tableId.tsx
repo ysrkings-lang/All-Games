@@ -9,6 +9,7 @@ import {
   Copy,
   Eye,
   Hand,
+  Menu,
   Play,
   ScrollText,
   ShieldCheck,
@@ -24,6 +25,8 @@ import { toast } from "sonner";
 import { PlayerAvatar } from "@/components/teenpatti/PlayerAvatar";
 import { PlayingCard } from "@/components/teenpatti/PlayingCard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { formatChips } from "@/features/teenpatti/avatars";
@@ -56,12 +59,12 @@ export const Route = createFileRoute("/_authenticated/teenpatti/table/$tableId")
 
 // Positions around the oval felt (index 0 is bottom center for current player; 1..5 clockwise)
 const SEAT_POSITIONS = [
-  "bottom-2 left-1/2 -translate-x-1/2",
-  "bottom-[24%] left-2 sm:left-4",
-  "top-[18%] left-2 sm:left-4",
-  "top-2 left-1/2 -translate-x-1/2",
-  "top-[18%] right-2 sm:right-4",
-  "bottom-[24%] right-2 sm:right-4",
+  "bottom-[64px] left-1/2 -translate-x-1/2",
+  "top-[44%] left-[1%]",
+  "top-[12%] left-[16%]",
+  "top-[7%] left-1/2 -translate-x-1/2",
+  "top-[12%] right-[16%]",
+  "top-[44%] right-[1%]",
 ] as const;
 
 function LiveTablePage() {
@@ -81,6 +84,7 @@ function LiveTablePage() {
   const [connected, setConnected] = useState(true);
   const [soundOn, setSoundOn] = useState(casinoSound.enabled);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [howOpen, setHowOpen] = useState(false);
   const lastRoundStatusRef = useRef<string | null>(null);
 
   const stateQuery = useQuery({
@@ -117,7 +121,7 @@ function LiveTablePage() {
     mutationFn: () => joinFn({ data: { tableId } }),
     onSuccess: () => {
       casinoSound.play("chip");
-      toast.success("Seated at the table!");
+      toast.success("Welcome! Take your seat");
       invalidateTable();
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Could not join table"),
@@ -213,6 +217,66 @@ function LiveTablePage() {
     return () => window.clearInterval(id);
   }, [round?.id, round?.status, round?.turn_deadline_at, round?.current_turn_seat]);
 
+  // Auto-start: 5 s countdown between hands (2+ players). Only the first human seat asks the server; it rejects duplicates anyway.
+  const [startIn, setStartIn] = useState<number | null>(null);
+  const leaderSeat = seats.filter((s) => !s.is_bot).reduce<number | null>((m, s) => (m === null || s.seat_index < m ? s.seat_index : m), null);
+  const canAutoStart = Boolean(mySeat) && seats.length >= 2 && round?.status !== "playing";
+  useEffect(() => {
+    if (!canAutoStart) {
+      setStartIn(null);
+      return;
+    }
+    const base = round?.status === "finished" ? 4 : 0; // let the winner banner show first
+    const t0 = Date.now() + base * 1000;
+    const id = window.setInterval(() => {
+      const left = Math.ceil((t0 + 5000 - Date.now()) / 1000);
+      if (left > 5) return setStartIn(null);
+      setStartIn(Math.max(0, left));
+      if (left <= 0) {
+        window.clearInterval(id);
+        if (mySeatIndex === leaderSeat) void startRoundFn({ data: { tableId } }).then(() => invalidateTable()).catch(() => undefined);
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [canAutoStart, round?.id, round?.status]);
+
+  // Observers: people who sit while a hand is running watch until the next hand
+  const knownSeatsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const now = new Set(seats.map((x) => x.id));
+    if (knownSeatsRef.current === null) {
+      knownSeatsRef.current = now;
+      return;
+    }
+    for (const x of seats) {
+      if (knownSeatsRef.current.has(x.id)) continue;
+      if (round?.status === "playing" && x.status === "seated") toast(x.seat_index === mySeatIndex ? "You are observing until the next hand" : `${x.displayName} is now observing`);
+    }
+    knownSeatsRef.current = now;
+  }, [seats.map((x) => x.id).join(","), round?.status]);
+
+  // A toast for each new table event (blind / chaal / seen / pack)
+  const seenEventsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const evs = state?.events;
+    if (!evs) return;
+    if (seenEventsRef.current === null) {
+      seenEventsRef.current = new Set(evs.map((e) => String(e.id)));
+      return;
+    }
+    for (const ev of [...evs].reverse()) {
+      const id = String(ev.id);
+      if (seenEventsRef.current.has(id)) continue;
+      seenEventsRef.current.add(id);
+      const who = ev.actor_name;
+      if (ev.event_type === "blind") toast(`${who} played a blind of ${formatChips(ev.amount)}`);
+      else if (ev.event_type === "chaal") toast(`${who} played a chaal of ${formatChips(ev.amount)}`);
+      else if (ev.event_type === "see_cards") toast(`${who} has Seen cards`);
+      else if (ev.event_type === "pack" || ev.event_type === "timeout_pack") toast(`${who} has Packed`);
+    }
+  }, [state?.events]);
+
   // Automatically drive server-side bot turn after a natural 1.3s pause
   useEffect(() => {
     if (!round || round.status !== "playing" || !state?.hasPendingAutoTurn) return;
@@ -296,9 +360,9 @@ function LiveTablePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col overflow-x-hidden">
+    <div data-testid="tp-stage" className="relative h-dvh overflow-hidden text-foreground bg-[radial-gradient(ellipse_at_50%_40%,#4a1d7a_0%,#2a0f4d_55%,#12061f_100%)]">
       {/* Top Table HUD */}
-      <header className="flex items-center justify-between gap-2 border-b border-border bg-card/90 px-3 py-2.5">
+      <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <Button
             variant="ghost"
@@ -354,6 +418,19 @@ function LiveTablePage() {
           >
             {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Table menu" data-testid="tp-menu">
+                <Menu className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => (mySeat ? leaveMutation.mutate() : void navigate({ to: "/teenpatti" }))}>Exit to lobby</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (mySeat ? leaveMutation.mutate() : void navigate({ to: "/teenpatti" }))}>Switch table</DropdownMenuItem>
+              {mySeat && <DropdownMenuItem onClick={() => leaveMutation.mutate()}>Stand up</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => setHowOpen(true)}>How to play</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Audit log">
@@ -391,11 +468,11 @@ function LiveTablePage() {
       </header>
 
       {/* Main Casino Felt Arena */}
-      <main className="flex-1 flex flex-col items-center justify-center px-2 sm:px-6 py-4 relative">
-        <div className="relative w-full max-w-3xl h-[470px] sm:h-[520px] flex items-center justify-center">
+      <main className="absolute inset-0">
+        <div className="relative h-full w-full">
           {/* Oval Emerald Felt */}
-          <div className="jsk-felt-table relative w-[92%] sm:w-[86%] h-[320px] sm:h-[360px] rounded-[160px] flex flex-col items-center justify-center p-4 text-center">
-            <div className="pointer-events-none absolute inset-4 rounded-[140px] border border-primary/25" />
+          <div className="jsk-felt-table absolute inset-x-[9%] top-[24%] bottom-[24%] flex flex-col items-center justify-start rounded-[999px] px-4 pb-4 pt-5 text-center">
+            <div className="pointer-events-none absolute inset-3 rounded-[999px] border border-primary/25" />
 
             {/* Center Pot & Joker */}
             <div className="z-10 flex flex-col items-center gap-1.5">
@@ -409,6 +486,12 @@ function LiveTablePage() {
                   {formatChips(round?.pot ?? 0)}
                 </span>
               </div>
+
+              {startIn !== null && (
+                <div data-testid="tp-start-countdown" className="rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white">
+                  Game starting in {startIn}
+                </div>
+              )}
 
               {round?.status === "playing" && (
                 <div className="flex items-center gap-2 text-[11px] text-foreground/85">
@@ -478,86 +561,102 @@ function LiveTablePage() {
                   isPacked && "opacity-45 grayscale",
                 )}
               >
-                {/* Seat Cards */}
-                {round && seat.status !== "seated" && (
-                  <div className="relative flex items-center -space-x-2.5 mb-0.5">
-                    {cardsToShow ? (
-                      cardsToShow.slice(0, isMe ? 6 : 3).map((card, idx) => (
-                        <PlayingCard
-                          key={`${card.rank}-${card.suit}-${idx}`}
-                          card={card}
-                          size={isMe ? "sm" : "xs"}
-                          delayMs={idx * 70}
-                          isJoker={
-                            (table.mode_id === "joker" && jokerCard?.rank === card.rank) ||
-                            (table.mode_id === "ak47" && ["A", "K", "4", "7"].includes(card.rank))
-                          }
-                        />
-                      ))
-                    ) : (
-                      [0, 1, 2].map((i) => (
-                        <PlayingCard key={i} faceDown size={isMe ? "sm" : "xs"} delayMs={i * 70} />
-                      ))
+                {isMe ? (
+                  <>
+                    {myHandLabel && mySeat?.is_seen && round?.status === "playing" && (
+                      <span className="mb-0.5 rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">{myHandLabel}</span>
                     )}
-                    {isMe && seat.status === "playing" && !seat.is_seen && (
-                      <button
-                        type="button"
-                        data-testid="tp-see-cards"
-                        disabled={actionMutation.isPending}
-                        onClick={() => actionMutation.mutate("see")}
-                        className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border border-red-200/50 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] px-3 py-1.5 text-sm font-bold text-white shadow-lg hover:brightness-110 disabled:opacity-50"
-                      >
-                        <Eye className="h-4 w-4" aria-hidden /> See
-                      </button>
+                    {round && seat.status !== "seated" && (
+                      <div className="relative flex items-end justify-center">
+                        {(cardsToShow ?? [null, null, null]).slice(0, 6).map((card, idx, arr) => (
+                          <div
+                            key={idx}
+                            className="-mx-2"
+                            style={{ transform: `rotate(${(idx - (arr.length - 1) / 2) * 7}deg) translateY(${Math.abs(idx - (arr.length - 1) / 2) * 3}px)` }}
+                          >
+                            {card ? (
+                              <PlayingCard
+                                card={card}
+                                size="md"
+                                delayMs={idx * 70}
+                                isJoker={
+                                  (table.mode_id === "joker" && jokerCard?.rank === card.rank) ||
+                                  (table.mode_id === "ak47" && ["A", "K", "4", "7"].includes(card.rank))
+                                }
+                              />
+                            ) : (
+                              <PlayingCard faceDown size="md" delayMs={idx * 70} />
+                            )}
+                          </div>
+                        ))}
+                        {seat.status === "playing" && !seat.is_seen && (
+                          <button
+                            type="button"
+                            data-testid="tp-see-cards"
+                            disabled={actionMutation.isPending}
+                            onClick={() => actionMutation.mutate("see")}
+                            className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border border-red-200/50 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] px-3 py-1 text-sm font-bold text-white shadow-lg"
+                          >
+                            <Eye className="h-4 w-4" aria-hidden /> See
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-
-                {/* Avatar & Info Pill */}
-                <div
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full border bg-card/95 pr-2.5 pl-1 py-1 shadow-lg max-w-[132px] sm:max-w-[160px]",
-                    isTurn ? "border-primary ring-2 ring-primary/50" : "border-border",
-                  )}
-                >
-                  <PlayerAvatar avatarId={seat.avatarId} size="sm" isActiveTurn={isTurn} isDealer={isDealer} />
-                  <div className="min-w-0 leading-tight text-left">
-                    <div className="text-[11px] font-bold truncate">
-                      {isMe ? "You" : seat.displayName}{!isMe && seat.is_bot && <span className="ml-1 rounded border border-primary/60 px-1 text-[9px] font-bold text-primary">AI</span>}
+                    {isTurn && <span className="mt-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">Your turn</span>}
+                  </>
+                ) : (
+                  <>
+                    <div className="max-w-[120px] truncate text-[11px] font-bold text-white drop-shadow">
+                      {seat.displayName}{seat.is_bot && <span className="ml-1 rounded border border-primary/60 px-1 text-[9px] font-bold text-primary">AI</span>}
                     </div>
-                    <div className="text-[10px] text-primary font-semibold">{formatChips(seat.chips)}</div>
-                  </div>
-                </div>
-
-                {/* Action / Status Badge */}
-                <div className="flex items-center gap-1">
-                  {stateQuery.data?.reconnectingSeats?.includes(seat.seat_index) && (
-                    <span data-testid="seat-reconnecting" className="rounded-full border border-primary bg-background/90 px-2 py-0.5 text-[9px] font-semibold uppercase text-primary">Reconnecting…</span>
-                  )}
-                  {seat.last_action && !isPacked && (
-                    <span className="rounded-full bg-background/90 border border-border px-2 py-0.5 text-[9px] font-semibold uppercase text-foreground">
-                      {seat.last_action}
-                    </span>
-                  )}
-                  {isPacked && (
-                    <span className="rounded-full bg-background/90 border border-border px-2 py-0.5 text-[9px] font-bold uppercase text-foreground">Packed</span>
-                  )}
-                  {seat.status === "playing" && (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase",
-                        seat.is_seen ? "bg-primary/20 text-primary" : "bg-secondary text-secondary-foreground",
+                    <div className="relative">
+                      {isTurn && (
+                        <svg className="pointer-events-none absolute -inset-1.5 -rotate-90" viewBox="0 0 40 40" data-testid="tp-turn-ring" aria-hidden>
+                          <circle cx="20" cy="20" r="18" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="2.5" />
+                          <circle
+                            cx="20" cy="20" r="18" fill="none" strokeLinecap="round" strokeWidth="2.5"
+                            stroke={secondsLeft / (table.turn_seconds || 30) > 0.5 ? "#facc15" : secondsLeft / (table.turn_seconds || 30) > 0.25 ? "#fb923c" : "#ef4444"}
+                            strokeDasharray={2 * Math.PI * 18}
+                            strokeDashoffset={2 * Math.PI * 18 * (1 - Math.max(0, Math.min(1, secondsLeft / (table.turn_seconds || 30))))}
+                          />
+                        </svg>
                       )}
-                    >
-                      {seat.is_seen ? "Seen" : "Blind"}
-                    </span>
-                  )}
-                </div>
-
-                {isMe && myHandLabel && mySeat?.is_seen && round?.status === "playing" && (
-                  <span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
-                    {myHandLabel}
-                  </span>
+                      <div className={cn("rounded-full", round?.status === "finished" && round.winner_seat === seat.seat_index && "ring-4 ring-yellow-300 shadow-[0_0_24px_#facc15] animate-pulse")}><PlayerAvatar avatarId={seat.avatarId} photoUserId={seat.is_bot ? null : seat.user_id} size="xl" isActiveTurn={isTurn} isDealer={isDealer} /></div>
+                      {(isPacked || (seat.status === "playing" && seat.is_seen)) && (
+                        <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55 text-[10px] font-bold text-white">
+                          {isPacked ? "Packed" : "Seen"}
+                        </span>
+                      )}
+                      {round && seat.status !== "seated" && (
+                        <div
+                          className={cn(
+                            "absolute top-1/2 flex -translate-y-1/2 items-center -space-x-4",
+                            visualSlot >= 4 ? "right-full mr-0.5 flex-row-reverse space-x-reverse" : "left-full ml-0.5",
+                          )}
+                        >
+                          {(cardsToShow ?? [null, null, null]).slice(0, 3).map((card, idx) =>
+                            card ? (
+                              <PlayingCard key={`${card.rank}-${card.suit}-${idx}`} card={card} size="sm" delayMs={idx * 70} />
+                            ) : (
+                              <div key={idx} style={{ transform: `rotate(${(idx - 1) * 12}deg)` }}>
+                                <PlayingCard faceDown size="sm" delayMs={idx * 70} />
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                      <Coins className="h-3 w-3 text-[#f1c85a]" aria-hidden />
+                      {formatChips(seat.chips)}
+                    </div>
+                    {stateQuery.data?.reconnectingSeats?.includes(seat.seat_index) && (
+                      <span data-testid="seat-reconnecting" className="rounded-full border border-primary bg-background/90 px-2 py-0.5 text-[9px] font-semibold uppercase text-primary">Reconnecting</span>
+                    )}
+                    {seat.last_action && !isPacked && (
+                      <span className="rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-semibold uppercase text-white">{seat.last_action}</span>
+                    )}
+                  </>
                 )}
               </div>
             );
@@ -566,7 +665,7 @@ function LiveTablePage() {
 
         {/* Side Show Challenge Banner */}
         {isChallengedForSideShow && (
-          <div className="mt-2 w-full max-w-md rounded-xl border border-primary bg-card p-3 flex items-center justify-between gap-3 shadow-xl">
+          <div className="absolute left-1/2 top-[40%] z-40 w-[min(28rem,92%)] -translate-x-1/2 rounded-xl border border-primary bg-card p-3 flex items-center justify-between gap-3 shadow-xl">
             <div className="text-xs">
               <p className="font-bold text-primary">Side Show Requested!</p>
               <p className="text-muted-foreground">Accept to compare cards privately. Lower hand packs.</p>
@@ -587,9 +686,22 @@ function LiveTablePage() {
         )}
       </main>
 
+      <Dialog open={howOpen} onOpenChange={setHowOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>How to play</DialogTitle></DialogHeader>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>Each player pays the boot and gets 3 cards. Best hand wins the pot.</li>
+            <li>Blind: play without seeing your cards. Seen: look at your cards first.</li>
+            <li>Blind bets the current stake (2x to raise). Chaal bets double (2x to raise).</li>
+            <li>Pack to fold. Side Show compares with the player before you. Show ends the hand when two are left.</li>
+            <li>Run out of time and you are packed automatically.</li>
+          </ul>
+        </DialogContent>
+      </Dialog>
+
       {/* Bottom Action Controls */}
-      <footer className="border-t border-border bg-card/95 backdrop-blur-md px-3 py-3">
-        <div className="mx-auto max-w-3xl">
+      <footer className="absolute inset-x-0 bottom-0 z-30 border-t-2 border-[#8a5a3a] bg-gradient-to-b from-[#3b1d1d] to-[#1f0d0d] px-3 py-2">
+        <div className="mx-auto max-w-4xl">
           {!mySeat ? (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">

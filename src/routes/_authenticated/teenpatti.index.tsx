@@ -45,6 +45,8 @@ function GamesLobbyPage() {
   const findByCodeFn = useServerFn(findTableByCode);
 
   const [selectedMode, setSelectedMode] = useState<string>("all");
+  const [modeOpen, setModeOpen] = useState(true);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinCodeOpen, setJoinCodeOpen] = useState(false);
   const [tableName, setTableName] = useState("Royal VIP Table");
@@ -113,6 +115,53 @@ function GamesLobbyPage() {
   return (
     <TpShell>
       <div className="mx-auto max-w-6xl px-3 sm:px-6 pt-4 pb-8 space-y-5">
+        <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Table rules</DialogTitle></DialogHeader>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+              <li>Everyone pays the boot, then gets 3 cards. Best hand wins the pot.</li>
+              <li>Blind = current stake (2x to raise). Seen = double: Chaal 2x stake, Chaal 2x 4x stake.</li>
+              <li>Show needs 2 players left. Side Show only between seen players.</li>
+              <li>The pot reaching the Win Pot forces a show. A missed turn is packed automatically.</li>
+            </ul>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={modeOpen} onOpenChange={setModeOpen}>
+          <DialogContent data-testid="tp-mode-select" className="max-w-md border-primary/40 bg-card">
+            <DialogHeader>
+              <DialogTitle className="font-display text-center text-primary">Choose a mode</DialogTitle>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                data-testid="tp-mode-teenpatti"
+                onClick={() => setModeOpen(false)}
+                className="flex flex-col items-center gap-2 rounded-xl border-2 border-primary bg-gradient-to-b from-[#6b1230] to-[#2a0a18] p-5 text-center font-display text-lg font-bold text-white shadow-lg"
+              >
+                <Users className="h-8 w-8 text-primary" aria-hidden />
+                Teen Patti
+                <span className="text-xs font-normal text-white/70">Boot tables</span>
+              </button>
+              <div
+                data-testid="tp-mode-nolimit"
+                aria-disabled="true"
+                className="flex flex-col items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 p-5 text-center font-display text-lg font-bold text-white/50"
+              >
+                <Sparkles className="h-8 w-8" aria-hidden />
+                No-Limit
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold">Coming soon</span>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+        <div className="flex items-center justify-between gap-3">
+          <div data-testid="tp-lobby-balance" className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1.5 text-sm font-bold text-primary">
+            <Coins className="h-4 w-4" aria-hidden />
+            {formatChips(profile?.chips ?? 0)}
+          </div>
+          <h2 className="font-display text-xl font-bold uppercase tracking-widest text-primary">Teen Patti</h2>
+          <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/" })} aria-label="Close lobby">✕</Button>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-primary">Teen Patti Lobby</h1>
@@ -335,15 +384,17 @@ function GamesLobbyPage() {
               return (
               <div
                 key={table.id}
-                className="flex w-[11.5rem] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-red-900/60 bg-gradient-to-b from-[#5a0f1a] to-[#2b070d] text-center shadow-lg transition hover:border-primary/60"
+                className={cn("flex w-[11.5rem] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-red-900/60 bg-gradient-to-b from-[#5a0f1a] to-[#2b070d] text-center shadow-lg transition hover:border-primary/60", poor && "opacity-60 grayscale")}
               >
                 <div className="relative px-3 pt-3">
-                  <span
-                    role="img"
-                    aria-label={`Chaal limit ${formatChips(table.chaal_limit)}, pot limit ${formatChips(table.pot_limit)}`}
+                  <button
+                    type="button"
+                    data-testid="tp-rules-info"
+                    onClick={() => setRulesOpen(true)}
+                    aria-label={`Rules. Chaal limit ${formatChips(table.chaal_limit)}, pot limit ${formatChips(table.pot_limit)}`}
                     title={`Chaal limit ${formatChips(table.chaal_limit)} · Pot limit ${formatChips(table.pot_limit)}`}
                     className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[11px] font-bold italic text-white/80"
-                  >i</span>
+                  >i</button>
                   <h3 className="font-display text-sm font-bold text-[#f1c85a]">{table.name}</h3>
                   <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/70"><Users className="h-3 w-3" />{table.playerCount}/{table.max_players}</p>
                 </div>
@@ -356,6 +407,7 @@ function GamesLobbyPage() {
                   <span>Min Req</span>
                   <span className="inline-flex items-center gap-1 font-bold text-white"><Coins className="h-3 w-3 text-[#f1c85a]" aria-hidden /><span data-testid="tier-entry">{formatChips(table.min_entry_chips)}</span> <span className="font-normal text-white/60">coins</span></span>
                 </p>
+                {poor && <div className="mt-2 px-2 mb-1 text-xs font-bold uppercase text-white">Low coins</div>}
                 {poor && <div className="mt-2 px-2 mb-3"><NotEnoughCoins need={Number(table.min_entry_chips)} /></div>}
                 <button
                   type="button"

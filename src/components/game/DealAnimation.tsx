@@ -3,14 +3,15 @@ import { CardBack, PlayingCard } from './PlayingCard';
 import { Button } from '@/components/ui/button';
 import type { Table } from '@/game/table';
 import { dealPlan, seatOffset } from '@/game/deal-plan';
-import { DEAL_ANIM_MS, MOVE_MS, TOSS_MS, TOSS_TOTAL_MS } from '@/game/toss';
+import { DEAL_ANIM_MS, MOVE_MS, START_COUNTDOWN_MS, TOSS_MS, TOSS_TOTAL_MS } from '@/game/toss';
 const SKIP_KEY = 'jsk-skip-deal-animation';
 /** Shuffle + deal overlay that replays the real deal (card counts and wild joker from the server state).
  *  Other players' cards are only ever shown face-down; it never changes game state. */
 export function DealAnimation({ table, mySeat, dealKey, age }: { table: Table; mySeat: number; dealKey: string; age?: number }) {
   const fresh = table.lastActionId === 0 && table.phase === 'draw';
-  const [phase, setPhase] = useState<'toss' | 'move' | 'shuffle' | 'wild' | 'deal' | 'done'>('done');
+  const [phase, setPhase] = useState<'count' | 'toss' | 'move' | 'shuffle' | 'wild' | 'deal' | 'done'>('done');
   const [dealt, setDealt] = useState(0);
+  const [count, setCount] = useState(Math.ceil(START_COUNTDOWN_MS / 1000));
   const steps = useMemo(() => dealPlan(table.players.map((p) => p.hand.length), (table.turn) % table.players.length), [dealKey]);
   useEffect(() => {
     if (!fresh) { setPhase('done'); return; }
@@ -24,12 +25,17 @@ export function DealAnimation({ table, mySeat, dealKey, age }: { table: Table; m
     const skip = localStorage.getItem(SKIP_KEY) === '1';
     setDealt(0);
     // The toss is always shown (3 s of cards, then the players slide to their new seats), even when the dealing animation is switched off.
-    const lead = table.toss ? TOSS_MS + MOVE_MS : 0;
-    setPhase(table.toss ? 'toss' : skip ? 'done' : 'shuffle');
-    const t1 = table.toss ? setTimeout(() => setPhase('move'), TOSS_MS) : undefined;
+    const lead = table.toss ? TOSS_TOTAL_MS : 0;
+    // A new match: "The game will start in 5…1 seconds", then the toss cards, then the players slide to their seats.
+    const startIn = table.toss ? Math.max(0, START_COUNTDOWN_MS - (age ?? 0)) : 0;
+    setCount(Math.ceil(startIn / 1000));
+    setPhase(table.toss ? (startIn > 0 ? 'count' : 'toss') : skip ? 'done' : 'shuffle');
+    const tick = table.toss && startIn > 0 ? setInterval(() => setCount((c) => Math.max(0, c - 1)), 1000) : undefined;
+    const t2 = table.toss && startIn > 0 ? setTimeout(() => { clearInterval(tick); setPhase('toss'); }, startIn) : undefined;
+    const t1 = table.toss ? setTimeout(() => setPhase('move'), START_COUNTDOWN_MS + TOSS_MS - (age ?? 0)) : undefined;
     const t0 = setTimeout(() => setPhase(skip ? 'done' : 'shuffle'), lead);
     const a = skip ? undefined : setTimeout(() => setPhase('wild'), lead + 1100), b = skip ? undefined : setTimeout(() => setPhase('deal'), lead + 1800);
-    return () => { clearTimeout(t1); clearTimeout(t0); clearTimeout(a); clearTimeout(b); };
+    return () => { clearInterval(tick); clearTimeout(t2); clearTimeout(t1); clearTimeout(t0); clearTimeout(a); clearTimeout(b); };
   }, [dealKey]);
   useEffect(() => {
     if (phase !== 'deal') return;
@@ -39,6 +45,15 @@ export function DealAnimation({ table, mySeat, dealKey, age }: { table: Table; m
   }, [phase, dealt, steps.length]);
   if (phase === 'done') return null;
   const seats = table.players.length;
+  if (phase === 'count') return (
+    <div className="absolute inset-0 z-40 grid place-items-center bg-background/90" role="status" aria-label="The game is about to start" data-testid="start-countdown">
+      <div className="text-center">
+        <p className="text-[length:max(3.2cqh,15px)] font-bold text-gold">The game will start in</p>
+        <p data-testid="start-count" key={count} className="font-display text-[length:max(14cqh,48px)] font-extrabold leading-none text-foreground animate-in zoom-in-50 fade-in duration-300">{count}</p>
+        <p className="text-[length:max(2.6cqh,12px)] text-muted-foreground">seconds</p>
+      </div>
+    </div>
+  );
   if ((phase === 'toss' || phase === 'move') && table.toss) {
     const toss = table.toss, first = table.players[toss.first], moved = phase === 'move';
     return (

@@ -55,13 +55,15 @@ export function forfeitPlayer(m:Match,id:string,deadline:number):Match {
  return settleMatch({...m,table:t,totals,left:[...(m.left??[]),id],deadline});
 }
 /** `offline`: seat ids ("p0"...) of people whose browser has sent no heartbeat for 10 s. */
-export interface TimedOptions { offline?: ReadonlySet<string> }
+export interface TimedOptions { offline?: ReadonlySet<string>; /** Seat ids silent for 30 s or more: on their own turn they are dropped at once (the normal drop, not an auto-play). */ offlineLong?: ReadonlySet<string> }
 export function advanceTimedTurn(m:Match,now:number,opts:TimedOptions={}):Match {
  if(m.table.phase==='over')return m.settled&&!matchOver(m)&&now>=(m.nextDealAt??Infinity)?nextDeal(m):m;
  if(m.table.phase==='show')return now>=m.deadline?settleMatch({...m,table:finishShow(m.table)}):m;
  const p=m.table.players[m.table.turn];if(!p)return m;
  const duration=(m.turnSeconds??30)*1000;
  if(p.bot){if(now<m.deadline-duration+botThinkMs(m.table))return m;{const t=botTurn(m.table);return settleMatch({...m,table:t,deadline:nextDeadline(t,now,duration)});}}
+ // 30-second auto-drop: a person on their turn who has been disconnected for 30 s is dropped now, turn timer or not. Drop only works on the person's own turn, which is the case here.
+ if(opts.offlineLong?.has(p.id)){const dropped=drop(m.table,p.id);if(dropped!==m.table)return settleMatch({...m,table:dropped,reconnecting:null,deadline:nextDeadline(dropped,now,duration)});}
  if(now<m.deadline)return m;
  // Disconnect protection: an OFFLINE person whose turn ran out gets ONE +45 s grace per match (the others see Reconnecting…); if they are still offline after it they are dropped, not auto-played.
  const offline=opts.offline?.has(p.id)??false;

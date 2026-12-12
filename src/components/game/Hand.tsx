@@ -6,9 +6,18 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 const KIND_LABEL = { pure: "Pure Sequence", impure: "Sequence", set: "Set", invalid: "Invalid" } as const;
 /** The bar under a group: a green bar with its name when it is a valid group, a red bar "Invalid (points)" when it is not. */
 export const groupLabel = (kind: keyof typeof KIND_LABEL, points: number): string => (kind === "invalid" ? `Invalid (${points})` : KIND_LABEL[kind]);
+/** Is the pointer on (or just around) the open deck? */
+function overOpenDeck(x: number, y: number): boolean {
+  const el = document.querySelector<HTMLElement>('[data-flight="open-deck"]');
+  if (!el) return false;
+  const r = el.getBoundingClientRect(), pad = 24;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
 interface DragState { id: string; x0: number; y0: number; dx: number; dy: number; active: boolean }
 
-export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onTap, onMove, onMoveGroup, locked }: {
+export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onTap, onMove, onMoveGroup, onDiscard, locked }: {
+  /** When it is time to discard: dropping a dragged card on the open deck throws it away. Without it dropping there does nothing. */
+  onDiscard?: ((id: string) => void) | undefined;
   /** After submitting my cards: no dragging, no selecting; the hand is dimmed a little. */
   locked?: boolean;
   /** Arrows on the bar under each group move the whole group one place left (-1) or right (+1). Without it no arrows are shown. */
@@ -53,6 +62,7 @@ export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onT
       const d = dragRef.current; setDrag(null);
       if (!d) return;
       if (!d.active) { onTap(d.id); return; }
+      if (onDiscard && overOpenDeck(e.clientX, e.clientY)) { onDiscard(d.id); return; }
       const t = findTarget(e.clientX, e.clientY);
       if (t) onMove(d.id, t.g, t.i);
     };
@@ -60,7 +70,15 @@ export function Hand({ groups, wildRank, selected, portrait, dealt, freshId, onT
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
-  }, [drag !== null, findTarget, onMove, onTap]);
+  }, [drag !== null, findTarget, onMove, onTap, onDiscard]);
+
+  // While a card is being dragged and a discard is possible, light up the open deck (see styles.css)
+  const lifting = Boolean(drag?.active && onDiscard);
+  useEffect(() => {
+    if (!lifting) return;
+    document.body.dataset["cardDrag"] = "1";
+    return () => { delete document.body.dataset["cardDrag"]; };
+  }, [lifting]);
 
   // translate screen deltas into the (possibly rotated) table's coordinates
   const local = (d: DragState) => (portrait ? { x: d.dy, y: -d.dx } : { x: d.dx, y: d.dy });

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { coinOutcome } from '@/features/coin-outcome.server';
 import { tournamentOnMatchFinished } from '@/features/tournaments.server';
-import { recordRummyEvents, rummyOfflineIds } from '@/features/presence/liveness.server';
+import { recordRummyEvents, rummyLongOfflineIds, rummyOfflineIds } from '@/features/presence/liveness.server';
 import type { Match } from '@/game/match';
 import type { RummyDeps } from './rummy-advance';
 
@@ -30,6 +30,7 @@ export function realRummyDeps(): RummyDeps {
       await coinOutcome(roomId, match, ''); // settles coins only when RUMMY_COIN_STAKES is on
     },
     offline: (roomId) => rummyOfflineIds(roomId),
+    offlineLong: (roomId) => rummyLongOfflineIds(roomId),
     record: (roomId, events) => recordRummyEvents(roomId, events),
     now: () => Date.now(),
   };
