@@ -10,17 +10,17 @@ export function dealPlan(handSizes: number[], firstSeat = 0): DealStep[] {
   }
   return steps;
 }
-/** Seats in the order they are shown clockwise (and play): the toss order first, then any seat that is not in it (out of the deal). Older matches have no order: seat order. */
+/** Seats in the order they play (shown right to left): the toss order first, then any seat that is not in it (out of the deal). Older matches have no order: seat order. */
 export function displayOrder(order: number[] | undefined, seats: number): number[] {
   const base = order?.length ? order.filter((s) => s >= 0 && s < seats) : [];
   const rest = Array.from({ length: seats }, (_, i) => i).filter((i) => !base.includes(i));
   return [...base, ...rest];
 }
-/** Where a seat is, relative to the deck in the middle (50, 45), in cqw/cqh offsets. The viewer is at the bottom; the others follow clockwise from the left, in `order` (default: seat order). */
+/** Where a seat is, relative to the deck in the middle (50, 45), in cqw/cqh offsets. The viewer is at the bottom; the others follow anticlockwise (right to left) from the right, in `order` (default: seat order). */
 export function seatOffset(seat: number, mySeat: number, seats: number, order?: number[]): { x: number; y: number } {
   const d = displayOrder(order, seats);
   const rel = (d.indexOf(seat) - d.indexOf(mySeat) + seats) % seats;
   if (rel === 0) return { x: 0, y: 34 };
-  const spot = seatPositions(seats - 1)[rel - 1] ?? { x: 50, y: 20 };
+  const spot = seatPositions(seats - 1)[seats - 1 - rel] ?? { x: 50, y: 20 }; // the player after me (rel 1) sits on the RIGHT: turns go right to left
   return { x: spot.x - 50, y: spot.y - 45 };
 }

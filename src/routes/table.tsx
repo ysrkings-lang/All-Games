@@ -25,6 +25,7 @@ import { DealResult } from "@/components/game/DealResult";
 import { seatPositions, CENTER_SCALE } from "@/game/seat-layout";
 import { rigAiDeclare, rigLowDeck } from "@/game/test-scenarios";
 import {DealAnimation} from "@/components/game/DealAnimation";
+import { DEAL_ANIM_MS, TOSS_TOTAL_MS } from "@/game/toss";
 import {scoreboard,scoreText} from '@/game/scoreboard';
 import {validMatchCoins} from '@/game/coin-policy';
 import { useReshuffleNotice } from '@/components/game/useReshuffleNotice';
@@ -68,6 +69,7 @@ function TablePage() {
   const [groups, setGroups] = useState<Groups>(() => sortBySuit(table.players[0]!.hand, table.wildRank).map((g) => g.map((c) => c.id)));
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<null | "drop" | "declare" | "exit">(null);
+  const [peek, setPeek] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [seconds, setSeconds] = useState<number>(speed);
   const [portrait, setPortrait] = useState(false);
@@ -80,6 +82,7 @@ function TablePage() {
   const computerChat = useComputerChat({ table, round, seed: String(match.startedAt), myId: ME, reactToMyMoves: true });
   const flights = useCardFlights({ table, mySeat: 0, dealKey: `${match.startedAt}-${round}`, enabled: !portrait });
   const byId = useMemo(() => new Map(me.hand.map((c) => [c.id, c])), [me.hand]);
+  useEffect(() => { if (!table.players[0]?.dropped) setPeek(false); }, [table.players]);
   const myTurn = table.turn === 0 && table.phase !== "over" && table.phase !== "show" && !me.dropped;
   const mustShow = table.phase === "show" && !me.dropped && !me.submitted && table.winner !== ME;
   const handLocked = table.phase === "show" && !!me.submitted;
@@ -110,7 +113,9 @@ function TablePage() {
   // bots
   useEffect(() => {
     if (table.phase === "over" || table.phase === "show" || !table.players[table.turn]!.bot) return;
-    const t = setTimeout(() => setTable((cur) => botTurn(cur)), botThinkMs(table));
+    // A computer that plays first waits until the toss and the deal animation are over, so the player sees the joker and the cards first.
+    const lead = table.lastActionId === 0 ? (table.toss ? TOSS_TOTAL_MS : 0) + DEAL_ANIM_MS : 0;
+    const t = setTimeout(() => setTable((cur) => botTurn(cur)), lead + botThinkMs(table));
     return () => clearTimeout(t);
   }, [table.turn, table.phase, table.lastActionId]);
 
@@ -182,9 +187,9 @@ function TablePage() {
 
   useGameSounds(table, 0, seconds);
   const top = table.discard[table.discard.length - 1];
-  // Opponents clockwise from me, in the toss order (older saved matches: seat order).
+  // Turns go right to left (anticlockwise): the player after me sits on my RIGHT, then the top, then the left. The array runs left to right, so it is reversed.
   const seatOrder = displayOrder(table.order, table.players.length);
-  const opponents = Array.from({ length: seatOrder.length - 1 }, (_, k) => table.players[seatOrder[(seatOrder.indexOf(0) + 1 + k) % seatOrder.length]!]!);
+  const opponents = Array.from({ length: seatOrder.length - 1 }, (_, k) => table.players[seatOrder[(seatOrder.indexOf(0) + 1 + k) % seatOrder.length]!]!).reverse();
   const scoreRows = scoreboard(match);
   const scoreAt = (seat: number) => { const r = scoreRows[seat]; return r ? scoreText(r) : undefined; };
 
@@ -234,17 +239,27 @@ function TablePage() {
 
       {table.phase !== "over" && table.phase !== "show" && !me.dropped && <PointsBadge groups={cardGroups} wildRank={table.wildRank} />}
       {/* hand */}
-      <Hand groups={cardGroups} wildRank={table.wildRank} selected={selected} portrait={portrait} dealt={dealt} freshId={freshId} locked={handLocked}
+      {me.dropped && table.phase !== "over" && table.phase !== "show" && peek && (
+        <button type="button" data-testid="close-dropped-hand" onClick={() => setPeek(false)} className="absolute bottom-[2cqh] left-[2cqw] z-20 rounded-full bg-background/80 px-[2cqw] py-[1.2cqh] text-[length:calc(2cqh*var(--tx,1))] font-bold">Tap to close your cards</button>
+      )}
+      {me.dropped && table.phase !== "over" && table.phase !== "show" && !peek ? (
+        <button type="button" data-testid="dropped-hand" aria-label="Open your cards" onClick={() => setPeek(true)} style={{ ["--cw" as string]: "calc(min(6.4cqw, 15cqh) * 1.1)", ["--ch" as string]: "calc(min(6.4cqw, 15cqh) * 1.1 * 1.4)" }} className="absolute bottom-[14cqh] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-[0.6cqh]">
+          <div className="relative"><CardBack style={{ position: "absolute", left: 3, top: -3 }} /><CardBack /></div>
+          <span className="text-[length:calc(2cqh*var(--tx,1))] font-bold">YOUR CARDS · TAP TO OPEN</span>
+        </button>
+      ) : (
+      <Hand groups={cardGroups} wildRank={table.wildRank} selected={selected} portrait={portrait} dealt={dealt} freshId={freshId} locked={handLocked || me.dropped}
         onTap={toggle} onMove={(id, g, i) => setGroups((cur) => moveCard(cur, id, g, i))} onMoveGroup={(g, dir) => setGroups((cur) => moveGroup(cur, g, dir))} />
+      )}
 
       {/* controls */}
-      <div className="absolute bottom-[2cqh] left-[2cqw] flex gap-[1cqw]">
+      {!me.dropped && <div className="absolute bottom-[2cqh] left-[2cqw] flex gap-[1cqw]">
         <CtlButton onClick={doSort} tone="neutral" disabled={handLocked}>Sort</CtlButton>
         <CtlButton onClick={doGroup} tone="neutral" disabled={handLocked}>Group</CtlButton>
-      </div>
+      </div>}
       <div className="absolute bottom-[2cqh] right-[2cqw] flex gap-[1cqw]">
-        <CtlButton tone="danger" disabled={!myTurn} onClick={() => setConfirm("drop")}>Drop</CtlButton>
-        {table.phase !== "show" && <CtlButton tone="success" disabled={!myTurn || table.phase !== "discard" || selected.length !== 1} onClick={() => setConfirm("declare")}>Declare</CtlButton>}
+        {me.dropped && table.phase !== "over" && table.phase !== "show" ? <CtlButton tone="danger" data-testid="leave-after-drop" onClick={() => setConfirm("exit")}>Leave table</CtlButton> : <CtlButton tone="danger" disabled={!myTurn} onClick={() => setConfirm("drop")}>Drop</CtlButton>}
+        {!me.dropped && table.phase !== "show" && <CtlButton tone="success" disabled={!myTurn || table.phase !== "discard" || selected.length !== 1} onClick={() => setConfirm("declare")}>Declare</CtlButton>}
       </div>
       {myTurn && table.phase === "discard" && selected.length === 1 && (
         <div className="absolute left-[65.5cqw] top-[47cqh]">

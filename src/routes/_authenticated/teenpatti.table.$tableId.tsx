@@ -234,6 +234,14 @@ function LiveTablePage() {
     }));
   }, [seats, mySeatIndex]);
 
+  // Empty chairs (for the "Invite" slots): every seat index of the table that nobody sits on.
+  const emptySlots = useMemo(() => {
+    const offset = mySeatIndex ?? 0;
+    const taken = new Set(seats.map((x) => x.seat_index));
+    const max = state?.table.max_players ?? 0;
+    return Array.from({ length: max }, (_, i) => i).filter((i) => !taken.has(i)).map((i) => (i - offset + 6) % 6);
+  }, [seats, mySeatIndex, state?.table.max_players]);
+
   if (authLoading) {
     return <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">Loading JSK Table...</div>;
   }
@@ -432,6 +440,25 @@ function LiveTablePage() {
             </div>
           </div>
 
+          {/* Empty chairs: tap to share the room code (private/room tables) */}
+          {mySeat && emptySlots.map((slot) => (
+            <button
+              key={`empty-${slot}`}
+              type="button"
+              data-testid="tp-empty-seat"
+              disabled={!table.room_code}
+              onClick={copyRoomCode}
+              aria-label={table.room_code ? `Invite a friend: copy room code ${table.room_code}` : "Open seat"}
+              className={cn(
+                "absolute z-10 flex flex-col items-center gap-1 text-[11px] font-semibold text-white/70 enabled:hover:text-white",
+                SEAT_POSITIONS[slot],
+              )}
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-dashed border-white/40 bg-white/5 text-2xl leading-none">+</span>
+              {table.room_code ? "Invite" : "Open seat"}
+            </button>
+          ))}
+
           {/* Positioned Player Seats Around Table */}
           {rotatedSeats.map(({ seat, visualSlot }) => {
             const isTurn = round?.status === "playing" && round.current_turn_seat === seat.seat_index;
@@ -453,7 +480,7 @@ function LiveTablePage() {
               >
                 {/* Seat Cards */}
                 {round && seat.status !== "seated" && (
-                  <div className="flex items-center -space-x-2.5 mb-0.5">
+                  <div className="relative flex items-center -space-x-2.5 mb-0.5">
                     {cardsToShow ? (
                       cardsToShow.slice(0, isMe ? 6 : 3).map((card, idx) => (
                         <PlayingCard
@@ -471,6 +498,17 @@ function LiveTablePage() {
                       [0, 1, 2].map((i) => (
                         <PlayingCard key={i} faceDown size={isMe ? "sm" : "xs"} delayMs={i * 70} />
                       ))
+                    )}
+                    {isMe && seat.status === "playing" && !seat.is_seen && (
+                      <button
+                        type="button"
+                        data-testid="tp-see-cards"
+                        disabled={actionMutation.isPending}
+                        onClick={() => actionMutation.mutate("see")}
+                        className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border border-red-200/50 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] px-3 py-1.5 text-sm font-bold text-white shadow-lg hover:brightness-110 disabled:opacity-50"
+                      >
+                        <Eye className="h-4 w-4" aria-hidden /> See
+                      </button>
                     )}
                   </div>
                 )}
@@ -496,10 +534,13 @@ function LiveTablePage() {
                   {stateQuery.data?.reconnectingSeats?.includes(seat.seat_index) && (
                     <span data-testid="seat-reconnecting" className="rounded-full border border-primary bg-background/90 px-2 py-0.5 text-[9px] font-semibold uppercase text-primary">Reconnecting…</span>
                   )}
-                  {seat.last_action && (
+                  {seat.last_action && !isPacked && (
                     <span className="rounded-full bg-background/90 border border-border px-2 py-0.5 text-[9px] font-semibold uppercase text-foreground">
                       {seat.last_action}
                     </span>
+                  )}
+                  {isPacked && (
+                    <span className="rounded-full bg-background/90 border border-border px-2 py-0.5 text-[9px] font-bold uppercase text-foreground">Packed</span>
                   )}
                   {seat.status === "playing" && (
                     <span
@@ -552,7 +593,7 @@ function LiveTablePage() {
           {!mySeat ? (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                {seats.length}/{table.max_players} seated • Min {formatChips(table.boot_amount * 2)} chips
+                {seats.length}/{table.max_players} seated • Min {formatChips(table.boot_amount * 2)} coins
               </p>
               <Button
                 disabled={joinMutation.isPending}
@@ -591,65 +632,60 @@ function LiveTablePage() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div data-testid="tp-action-bar" className="flex items-stretch gap-2">
               <Button
                 variant="destructive"
-                size="sm"
                 disabled={!isMyTurn || actionMutation.isPending}
                 onClick={() => actionMutation.mutate("pack")}
-                className="h-11 font-bold"
+                size="sm"
+                className="!h-14 flex-1 border border-red-300/30 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] text-base font-bold"
               >
                 Pack
               </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={mySeat.status !== "playing" || mySeat.is_seen || actionMutation.isPending}
-                onClick={() => actionMutation.mutate("see")}
-                className="h-11 border-primary/40 font-semibold"
-              >
-                <Eye className="h-3.5 w-3.5 mr-1 text-primary" />
-                {mySeat.is_seen ? "Seen" : "See"}
-              </Button>
+              {activePlayingSeats.length === 2 ? (
+                <Button
+                  disabled={!canShow || actionMutation.isPending}
+                  onClick={() => actionMutation.mutate("show")}
+                  size="sm"
+                className="!h-14 flex-1 border border-red-300/30 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] text-base font-bold text-white"
+                >
+                  <Hand className="h-4 w-4 mr-1" /> Show
+                </Button>
+              ) : (
+                <Button
+                  disabled={!canSideShow || actionMutation.isPending}
+                  onClick={() => actionMutation.mutate("side_show_request")}
+                  size="sm"
+                className="!h-14 flex-1 border border-red-300/30 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] text-sm font-bold text-white"
+                >
+                  Side Show
+                </Button>
+              )}
+
+              <div data-testid="tp-my-balance" className="flex min-w-[6.5rem] flex-[1.3] items-center justify-center gap-1.5 rounded-md border border-border bg-background/60 px-2 text-lg font-extrabold text-[#f1c85a]">
+                <Coins className="h-5 w-5 shrink-0" aria-hidden />
+                {formatChips(mySeat.chips)}
+              </div>
 
               <Button
-                size="sm"
                 disabled={!isMyTurn || actionMutation.isPending}
                 onClick={() => actionMutation.mutate(mySeat.is_seen ? "chaal" : "blind")}
-                className="h-11 jsk-gold-gradient text-primary-foreground font-bold border-0"
+                size="sm"
+                className="!h-14 flex-1 flex-col gap-0 border border-red-300/30 bg-gradient-to-b from-[#c0152b] to-[#7a0b19] font-bold leading-tight text-white"
               >
-                {mySeat.is_seen ? "Chaal" : "Blind"} {formatChips(normalBet)}
+                <span className="text-sm">{mySeat.is_seen ? "Chaal" : "Blind"}</span>
+                <span className="text-base">{formatChips(normalBet)}</span>
               </Button>
 
               <Button
-                variant="secondary"
-                size="sm"
                 disabled={!isMyTurn || actionMutation.isPending}
                 onClick={() => actionMutation.mutate("raise")}
-                className="h-11 font-bold border border-primary/40"
-              >
-                2x {formatChips(raiseBet)}
-              </Button>
-
-              <Button
-                variant="outline"
                 size="sm"
-                disabled={!canSideShow || actionMutation.isPending}
-                onClick={() => actionMutation.mutate("side_show_request")}
-                className="h-11 text-xs font-semibold"
+                className="!h-14 flex-1 flex-col gap-0 border border-yellow-200/40 bg-gradient-to-b from-[#3fcf4a] to-[#1f8f2c] font-bold leading-tight text-white"
               >
-                Side Show
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!canShow || actionMutation.isPending}
-                onClick={() => actionMutation.mutate("show")}
-                className="h-11 border-primary text-primary font-bold"
-              >
-                <Hand className="h-3.5 w-3.5 mr-1" /> Show
+                <span className="text-sm">{mySeat.is_seen ? "Chaal" : "Blind"} 2x</span>
+                <span className="text-base">{formatChips(raiseBet)}</span>
               </Button>
             </div>
           )}

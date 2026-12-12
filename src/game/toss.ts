@@ -6,6 +6,8 @@ import { createDeck, shuffle, type Card } from './engine';
 export const TOSS_MS = 3000;
 export const MOVE_MS = 1800;
 export const TOSS_TOTAL_MS = TOSS_MS + MOVE_MS;
+/** Time the deal animation (shuffle, wild joker, dealing) needs: nobody, computers included, moves before the player has seen the joker and the cards. */
+export const DEAL_ANIM_MS = 4500;
 
 /** Ace is high; suits do not matter. */
 export const tossValue = (c: Card): number => (c.rank === 1 ? 14 : c.rank);

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, Plus, Sparkles, Users } from "lucide-react";
+import { Coins, KeyRound, Plus, Sparkles, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { TpShell } from "@/components/teenpatti/TpShell";
@@ -329,43 +329,38 @@ function GamesLobbyPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {filteredTables.map((table) => (
+          <div data-testid="tp-table-row" className="-mx-1 flex snap-x gap-3.5 overflow-x-auto px-1 pb-3">
+            {filteredTables.map((table) => {
+              const poor = Boolean(user && profile && profile.chips < Number(table.min_entry_chips));
+              return (
               <div
                 key={table.id}
-                className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between gap-3 hover:border-primary/50 transition"
+                className="flex w-[11.5rem] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-red-900/60 bg-gradient-to-b from-[#5a0f1a] to-[#2b070d] text-center shadow-lg transition hover:border-primary/60"
               >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-md bg-emerald-felt/50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary">
-                      {table.mode_id}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <Users className="h-3.5 w-3.5 text-primary" /> {table.playerCount}/{table.max_players}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 font-display text-base font-bold">{table.name}</h3>
-                  <div className="mt-2 grid grid-cols-4 gap-2 text-center rounded-lg bg-background/60 p-2 text-[11px]">
-                    <div>
-                      <span className="text-muted-foreground block">Sit from</span>
-                      <span className="font-bold text-primary" data-testid="tier-entry">{formatChips(table.min_entry_chips)}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block">Boot</span>
-                      <span className="font-bold text-primary">{formatChips(table.boot_amount)}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block">Chaal Limit</span>
-                      <span className="font-bold">{formatChips(table.chaal_limit)}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground block">Pot Limit</span>
-                      <span className="font-bold">{formatChips(table.pot_limit)}</span>
-                    </div>
-                  </div>
+                <div className="relative px-3 pt-3">
+                  <span
+                    role="img"
+                    aria-label={`Chaal limit ${formatChips(table.chaal_limit)}, pot limit ${formatChips(table.pot_limit)}`}
+                    title={`Chaal limit ${formatChips(table.chaal_limit)} · Pot limit ${formatChips(table.pot_limit)}`}
+                    className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[11px] font-bold italic text-white/80"
+                  >i</span>
+                  <h3 className="font-display text-sm font-bold text-[#f1c85a]">{table.name}</h3>
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/70"><Users className="h-3 w-3" />{table.playerCount}/{table.max_players}</p>
                 </div>
-                {user && profile && profile.chips < Number(table.min_entry_chips) && <NotEnoughCoins need={Number(table.min_entry_chips)} />}
-                <Button
+                <div className="mx-3 mt-3 rounded-xl border border-red-800/70 bg-black/25 py-4">
+                  <p className="text-sm font-semibold text-white">Win Pot</p>
+                  <p className="mt-1 flex items-center justify-center gap-1.5 text-2xl font-extrabold text-[#f1c85a]"><Coins className="h-5 w-5" aria-hidden />{formatChips(table.pot_limit)}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-white/60">coins</p>
+                </div>
+                <p className="my-3 flex justify-center gap-2 text-xs text-white/80">
+                  <span>Min Req</span>
+                  <span className="inline-flex items-center gap-1 font-bold text-white"><Coins className="h-3 w-3 text-[#f1c85a]" aria-hidden /><span data-testid="tier-entry">{formatChips(table.min_entry_chips)}</span> <span className="font-normal text-white/60">coins</span></span>
+                </p>
+                {poor && <div className="mt-2 px-2 mb-3"><NotEnoughCoins need={Number(table.min_entry_chips)} /></div>}
+                <button
+                  type="button"
+                  disabled={poor}
+                  aria-label={`Sit & Play, boot ${formatChips(table.boot_amount)}`}
                   onClick={() => {
                     if (!user) {
                       void navigate({ to: "/auth", search: { next: "/teenpatti", admin: false } });
@@ -373,12 +368,16 @@ function GamesLobbyPage() {
                     }
                     void navigate({ to: "/teenpatti/table/$tableId", params: { tableId: table.id } });
                   }}
-                  className="w-full jsk-gold-gradient text-primary-foreground font-bold border-0"
+                  className="mt-auto flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#3fcf4a] to-[#1f8f2c] py-2.5 text-base font-extrabold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Sit & Play
-                </Button>
+                  <span className="sr-only">Sit &amp; Play </span>
+                  <span className="text-sm font-bold text-black/70">Boot</span>
+                  <Coins className="h-4 w-4 text-[#f1c85a]" aria-hidden />
+                  {formatChips(table.boot_amount)}
+                </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

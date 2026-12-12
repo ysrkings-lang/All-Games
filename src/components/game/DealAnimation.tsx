@@ -3,7 +3,7 @@ import { CardBack, PlayingCard } from './PlayingCard';
 import { Button } from '@/components/ui/button';
 import type { Table } from '@/game/table';
 import { dealPlan, seatOffset } from '@/game/deal-plan';
-import { MOVE_MS, TOSS_MS, TOSS_TOTAL_MS } from '@/game/toss';
+import { DEAL_ANIM_MS, MOVE_MS, TOSS_MS, TOSS_TOTAL_MS } from '@/game/toss';
 const SKIP_KEY = 'jsk-skip-deal-animation';
 /** Shuffle + deal overlay that replays the real deal (card counts and wild joker from the server state).
  *  Other players' cards are only ever shown face-down; it never changes game state. */
@@ -15,7 +15,7 @@ export function DealAnimation({ table, mySeat, dealKey, age }: { table: Table; m
   useEffect(() => {
     if (!fresh) { setPhase('done'); return; }
     // Online: the deal began a while ago (someone joined/reloaded late, nobody has moved yet) - the toss is over, do not show it.
-    if (age !== undefined && age > TOSS_TOTAL_MS + 3000) { setPhase('done'); return; }
+    if (age !== undefined && age > (table.toss ? TOSS_TOTAL_MS : 0) + DEAL_ANIM_MS + 3000) { setPhase('done'); return; }
     // Play the toss/deal only once per deal: a refresh (or coming back) before the first move must not show it again.
     const seenKey = `jsk-deal-anim-${dealKey}`;
     const seenAt = Number(sessionStorage.getItem(seenKey) ?? 0);

@@ -4,7 +4,7 @@ import { createDeck, type Card } from './engine';
 import { createMatch, nextDeal, playerView } from './match';
 import { discard, draw, type Table } from './table';
 import { displayOrder, seatOffset } from './deal-plan';
-import { tossForTurn, tossValue } from './toss';
+import { DEAL_ANIM_MS, tossForTurn, tossValue } from './toss';
 
 // A "shuffle" that puts the wanted cards (by id) on top, in order, so a test decides what each seat draws.
 const rigged = (...rounds: string[][]) => { let n = 0; return <T,>(a: T[]): T[] => {
@@ -69,12 +69,12 @@ describe('seats follow the toss order, and everyone sees themselves at the botto
     expect(displayOrder(undefined, 3)).toEqual([0, 1, 2]);
     expect(displayOrder([3, 0], 4)).toEqual([3, 0, 1, 2]);
   });
-  it('each viewer is at the bottom and the others go clockwise in the toss order', () => {
+  it('each viewer is at the bottom and the others go right to left in the toss order', () => {
     const order = [2, 0, 1];
     for (const me of [0, 1, 2]) expect(seatOffset(me, me, 3, order)).toEqual({ x: 0, y: 34 });
-    // Viewer seat 1 (last in the order): the next seats clockwise are seat 2 then seat 0.
+    // Viewer seat 1 (last in the order): the next seats right to left are seat 2 (right) then seat 0 (left).
     const a = seatOffset(2, 1, 3, order), b = seatOffset(0, 1, 3, order);
-    expect(a.x).toBeLessThan(b.x); // left spot, then right spot
+    expect(a.x).toBeGreaterThan(b.x); // right spot first, then left spot
     // Without an order the old seat order is kept.
     expect(seatOffset(2, 1, 3)).toEqual(seatOffset(0, 1, 3, [1, 2, 0]).x === 0 ? seatOffset(2, 1, 3) : seatOffset(2, 1, 3));
   });
@@ -92,7 +92,7 @@ describe('the toss is decided on the server only', () => {
     expect(n.table.order).toEqual(m.table.order);
     const o = m.table.order!;
     expect(n.table.turn).toBe(o[(o.indexOf(m.table.toss!.first) + 1) % o.length]);
-    expect(n.deadline - Date.now()).toBeLessThanOrEqual(30000);
+    expect(n.deadline - Date.now()).toBeLessThanOrEqual(30000 + DEAL_ANIM_MS);
   });
   it('turns then follow the toss order, not the seat order', () => {
     const m = createMatch(['A', 'B', 'C'], 1);

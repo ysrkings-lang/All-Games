@@ -1,5 +1,5 @@
 import { deal, type Table } from './table';
-import { TOSS_TOTAL_MS, tossForTurn } from './toss';
+import { DEAL_ANIM_MS, TOSS_TOTAL_MS, tossForTurn } from './toss';
 export type Mode = 1 | 2 | 3 | 101 | 201 | 300;
 export const MODES: Mode[] = [1, 2, 3, 101, 201, 300];
 export const isPool = (m: Mode) => m === 101 || m === 201;
@@ -32,7 +32,7 @@ export function createMatch(names: string[], deals: Mode, turnSeconds:30|60=30, 
   const table = dealFor(names, deals, 1);
   const start = deals === 1 || deals===300 || isPool(deals) ? 0 : MAX_DEAL_PENALTY * deals;
   const now=Date.now();
-  return { table, deals, round: 1, totals: Object.fromEntries(table.players.map(p => [p.id, start])), settled: false, deadline: now + TOSS_TOTAL_MS + turnSeconds*1000, turnSeconds,resultSeconds,startedAt:now,wins:{},penalties:{} };
+  return { table, deals, round: 1, totals: Object.fromEntries(table.players.map(p => [p.id, start])), settled: false, deadline: now + TOSS_TOTAL_MS + DEAL_ANIM_MS + turnSeconds*1000, turnSeconds,resultSeconds,startedAt:now,wins:{},penalties:{} };
 }
 export function settleMatch(m: Match): Match {
   if (m.table.phase !== 'over' || m.settled) return m;
@@ -69,7 +69,7 @@ export function nextDeal(m: Match): Match {
   const eliminated = new Set(settled.table.players.map((p, i) => ((isPool(m.deals) && !alive.has(p.id)) || left.has(p.id) ? i : -1)).filter(i => i >= 0));
   const round = settled.round + 1;
   const table = dealFor(settled.table.players.map(p => p.name), m.deals, round, eliminated, settled.table.players.map(p => p.bot), settled.table);
-  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + (table.toss ? TOSS_TOTAL_MS : 0) + (m.turnSeconds??30)*1000 };
+  return { ...settled, table, round, settled: false, nextDealAt:0, deadline: Date.now() + (table.toss ? TOSS_TOTAL_MS : 0) + DEAL_ANIM_MS + (m.turnSeconds??30)*1000 };
 }
 export function matchWinners(m: Match): string[] {
   if (!matchOver(m)) return [];
